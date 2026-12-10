@@ -1,0 +1,8 @@
+[theme]
+base = "light"
+primaryColor = "#1d5a3b"
+backgroundColor = "#edf0ea"
+secondaryBackgroundColor = "#e3e8e1"
+textColor = "#15211b"
+font = "Archivo:https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&display=swap"
+borderColor = "#c9d2c9"

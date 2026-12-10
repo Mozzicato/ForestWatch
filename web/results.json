@@ -146,6 +146,18 @@
       "alert_area_ha": 402.57
     }
   },
+  "map": {
+    "width": 1109,
+    "height": 1106,
+    "pixel_m": 20,
+    "bbox": [
+      8.45,
+      5.2,
+      8.65,
+      5.4
+    ],
+    "forecast_year": 2024
+  },
   "practice": {
     "scenes": [
       {
@@ -188,6 +200,77 @@
     "messages": [
       "ForestWatch alert #1: possible farm clearing, about 10.2 ha, at 5.7711N 8.7247E (confidence 97%). Please check on the ground.",
       "ForestWatch watch cell R09C17 (5.7744N 8.7474E): high risk of clearing next (next to clearing seen last year). Please visit and reply YES if you see new clearing or NO if not. Attach a photo of the land only, no people."
+    ],
+    "alerts": [
+      {
+        "id": 1,
+        "cause": "farm clearing",
+        "area_ha": 10.2,
+        "confidence": 0.97,
+        "msg": "ForestWatch alert #1: possible farm clearing, about 10.2 ha, at 5.7711N 8.7247E (confidence 97%). Please check on the ground.",
+        "x": 0.45614121510673233,
+        "y": 0.5356371100164203
+      },
+      {
+        "id": 2,
+        "cause": "farm clearing",
+        "area_ha": 9.4,
+        "confidence": 0.94,
+        "msg": "ForestWatch alert #2: possible farm clearing, about 9.4 ha, at 5.7510N 8.7340E (confidence 94%). Please check on the ground.",
+        "x": 0.6275471362504447,
+        "y": 0.9088776236214872
+      },
+      {
+        "id": 3,
+        "cause": "farm clearing",
+        "area_ha": 6.7,
+        "confidence": 0.99,
+        "msg": "ForestWatch alert #3: possible farm clearing, about 6.7 ha, at 5.7733N 8.7488E (confidence 99%). Please check on the ground.",
+        "x": 0.9008020050125314,
+        "y": 0.49466165413533836
+      },
+      {
+        "id": 4,
+        "cause": "mining or sand pit",
+        "area_ha": 3.6,
+        "confidence": 0.99,
+        "msg": "ForestWatch alert #4: possible mining or sand pit, about 3.6 ha, at 5.7780N 8.7101E (confidence 99%). Please check on the ground.",
+        "x": 0.18666666666666668,
+        "y": 0.4083333333333333
+      },
+      {
+        "id": 5,
+        "cause": "farm clearing",
+        "area_ha": 1.7,
+        "confidence": 0.91,
+        "msg": "ForestWatch alert #5: possible farm clearing, about 1.7 ha, at 5.7933N 8.7128E (confidence 91%). Please check on the ground.",
+        "x": 0.23704590818363272,
+        "y": 0.12446107784431137
+      },
+      {
+        "id": 6,
+        "cause": "selective logging",
+        "area_ha": 1.2,
+        "confidence": 0.99,
+        "msg": "ForestWatch alert #6: possible selective logging, about 1.2 ha, at 5.7724N 8.7342E (confidence 99%). Please check on the ground.",
+        "x": 0.6316260162601627,
+        "y": 0.5126151761517616
+      },
+      {
+        "id": 7,
+        "cause": "farm clearing",
+        "area_ha": 0.5,
+        "confidence": 0.98,
+        "msg": "ForestWatch alert #7: possible farm clearing, about 0.5 ha, at 5.7904N 8.7013E (confidence 98%). Please check on the ground.",
+        "x": 0.02419871794871795,
+        "y": 0.17740384615384616
+      }
+    ],
+    "causes": [
+      "farm clearing",
+      "logging road",
+      "mining or sand pit",
+      "selective logging"
     ],
     "mean": {
       "f1": 0.9937045096447893,

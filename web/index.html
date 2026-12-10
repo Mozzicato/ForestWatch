@@ -3,220 +3,426 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ForestWatch Sentinel · validation results</title>
-<meta name="description" content="Satellite early warning for forest loss in Cross River State, Nigeria: detect, forecast, verify. Results on real Sentinel-2 and Hansen data.">
+<title>ForestWatch Sentinel: early warning for forest loss in Cross River State</title>
+<meta name="description" content="Satellite early warning for forest loss in Nigeria. Results on real Sentinel-2 and Hansen data for the Oban forest belt, Cross River State.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&display=swap" rel="stylesheet">
 <style>
   :root {
-    --ink: #17231c; --muted: #5b6b61; --line: #d9e0da; --bg: #f7f6f1; --card: #ffffff;
-    --forest: #1f4d36; --leaf: #2f7d52; --amber: #c7801a; --red: #b3261e; --sky: #3b78b5;
+    --paper: #edf0ea; --paper-2: #e3e8e1; --ink: #15211b; --muted: #56645b; --rule: #c9d2c9;
+    --canopy: #1d5a3b; --canopy-2: #2c7a52;
+    --loss: #f2c230; --detect: #22d3ee; --risk: #e0475b;
+    --condensed: 72; --measure: 68ch;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
-  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
-  header.hero { background: var(--forest); color: #eef4ef; padding: 64px 0 48px; }
-  .eyebrow { text-transform: uppercase; letter-spacing: .12em; font-size: 12px; color: #a9c9b3; font-weight: 600; }
-  h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 600; font-size: clamp(32px, 5vw, 52px); line-height: 1.1; margin: 10px 0 16px; }
-  .lede { font-size: 19px; max-width: 720px; color: #d6e5da; }
-  .tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
-  .tag { border: 1px solid #4f7a62; border-radius: 999px; padding: 4px 12px; font-size: 13px; color: #d6e5da; }
-  nav { position: sticky; top: 0; background: rgba(247,246,241,.94); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); z-index: 5; }
-  nav .wrap { display: flex; gap: 22px; overflow-x: auto; padding-top: 12px; padding-bottom: 12px; font-size: 14px; }
-  nav a { color: var(--muted); text-decoration: none; white-space: nowrap; }
-  nav a:hover { color: var(--forest); }
-  section { padding: 56px 0 8px; }
-  h2 { font-family: Georgia, serif; font-size: 30px; font-weight: 600; margin: 0 0 6px; }
-  h3 { font-size: 17px; margin: 28px 0 8px; }
-  .sub { color: var(--muted); max-width: 760px; margin: 0 0 24px; }
-  .grid { display: grid; gap: 16px; }
-  .g4 { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
-  .g2 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; }
-  .kpi .label { font-size: 13px; color: var(--muted); }
-  .kpi .val { font-size: 34px; font-weight: 700; letter-spacing: -.01em; margin: 2px 0; font-variant-numeric: tabular-nums; }
-  .kpi .note { font-size: 13px; color: var(--muted); }
-  .status { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 999px; margin-bottom: 8px; }
-  .met { background: #e2f1e6; color: var(--leaf); }
-  .miss { background: #fbe9e7; color: var(--red); }
-  .pending { background: #eef0f2; color: var(--muted); }
-  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 15px; }
-  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); }
-  th { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
-  td.num, th.num { text-align: right; }
-  figure { margin: 20px 0 0; }
-  figure img { width: 100%; border-radius: 10px; border: 1px solid var(--line); background: #fff; display: block; }
-  figcaption { font-size: 14px; color: var(--muted); margin-top: 8px; }
-  .callout { border-left: 4px solid var(--amber); background: #fdf6ea; padding: 14px 18px; border-radius: 0 10px 10px 0; margin: 20px 0; }
-  .callout.good { border-color: var(--leaf); background: #eef7f0; }
-  .steps { counter-reset: s; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
-  .step { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
-  .step b { display: block; }
-  .step::before { counter-increment: s; content: counter(s); display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--forest); color: #fff; font-size: 12px; font-weight: 700; margin-bottom: 6px; }
-  .step.human { border-color: var(--sky); background: #eef4fb; }
-  .msg { font-family: ui-monospace, Consolas, monospace; font-size: 13.5px; background: #10251a; color: #d9eadf; padding: 14px 16px; border-radius: 10px; white-space: pre-wrap; }
-  ul.clean { padding-left: 18px; }
-  ul.clean li { margin: 6px 0; }
-  code { font-family: ui-monospace, Consolas, monospace; font-size: 14px; background: #eceae2; padding: 1px 5px; border-radius: 4px; }
-  pre { background: #10251a; color: #d9eadf; padding: 16px; border-radius: 10px; overflow-x: auto; font-size: 14px; }
-  footer { margin-top: 64px; padding: 28px 0 40px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
-  a { color: var(--leaf); }
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  body { margin: 0; background: var(--paper); color: var(--ink); font-family: "Archivo", system-ui, sans-serif;
+         font-size: 17px; line-height: 1.55; font-variation-settings: "wdth" 100; -webkit-font-smoothing: antialiased; }
+  a { color: var(--canopy); text-underline-offset: 3px; }
+  a:focus-visible, button:focus-visible, input:focus-visible, label:focus-within { outline: 3px solid var(--canopy-2); outline-offset: 3px; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 0 28px; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* top bar */
+  .bar { display: flex; align-items: baseline; justify-content: space-between; gap: 24px; padding: 22px 0; }
+  .mark { font-weight: 800; font-size: 19px; letter-spacing: -.01em; font-variation-settings: "wdth" 80; text-decoration: none; color: var(--ink); }
+  .bar nav { display: flex; gap: 22px; font-size: 15px; }
+  .bar nav a { color: var(--muted); text-decoration: none; }
+  .bar nav a:hover { color: var(--ink); }
+
+  /* hero */
+  .hero { padding: 36px 0 28px; }
+  h1 { font-weight: 850; font-variation-settings: "wdth" 62; font-size: clamp(50px, 9vw, 124px); line-height: .96;
+       letter-spacing: -.015em; margin: 0; max-width: 11ch; }
+  .intro { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px); gap: 40px; align-items: end; }
+  .intro p { margin: 0; font-size: 19px; color: #2c3a32; max-width: 40ch; }
+  .where { color: var(--muted); font-size: 15px; margin-top: 14px !important; }
+
+  /* map viewer */
+  .viewer { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 28px; margin-top: 40px; align-items: start; }
+  .map { position: relative; aspect-ratio: var(--ratio, 1); border-radius: 4px; overflow: hidden; background: #22362b;
+         touch-action: pan-y; user-select: none; }
+  .map img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .map .lyr { image-rendering: pixelated; transition: opacity .25s; }
+  .map .lyr[hidden] { display: block; opacity: 0; }
+  .after { clip-path: inset(0 0 0 var(--split, 50%)); }
+  .divider { position: absolute; top: 0; bottom: 0; left: var(--split, 50%); width: 2px; margin-left: -1px; background: #fff;
+             box-shadow: 0 0 0 1px rgba(0,0,0,.25); pointer-events: none; }
+  .knob { position: absolute; top: 50%; left: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%;
+          background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.35); display: grid; place-items: center; }
+  .knob svg { width: 20px; height: 20px; }
+  .date { position: absolute; top: 14px; padding: 4px 10px; font-size: 13px; font-weight: 600; color: #fff;
+          background: rgba(12, 24, 17, .62); border-radius: 3px; pointer-events: none; }
+  .date.l { left: 14px; } .date.r { right: 14px; }
+  .scale { position: absolute; bottom: 14px; left: 14px; color: #fff; font-size: 12px; font-weight: 600; pointer-events: none;
+           text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+  .scale i { display: block; height: 5px; border: 2px solid #fff; border-top: 0; margin-bottom: 4px; }
+  .map input[type=range] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
+  .map:has(input:focus-visible) { outline: 3px solid var(--canopy-2); outline-offset: 3px; }
+
+  .panel h2 { font-size: 15px; font-weight: 700; margin: 0 0 12px; }
+  .toggle { display: grid; grid-template-columns: 22px 1fr; gap: 4px 12px; padding: 12px 0; border-top: 1px solid var(--rule); cursor: pointer; }
+  .toggle:last-of-type { border-bottom: 1px solid var(--rule); }
+  .toggle input { position: absolute; opacity: 0; pointer-events: none; }
+  .sw { width: 22px; height: 22px; border-radius: 3px; border: 2px solid var(--c); background: transparent; transition: background .15s; grid-row: span 2; }
+  .toggle input:checked + .sw { background: var(--c); }
+  .toggle b { font-weight: 650; font-size: 15.5px; line-height: 1.3; }
+  .toggle span.d { font-size: 14px; color: var(--muted); line-height: 1.4; }
+  .hint { font-size: 14px; color: var(--muted); margin: 14px 0 0; }
+
+  /* sections */
+  section { padding: 88px 0 0; }
+  h2.big { font-weight: 800; font-variation-settings: "wdth" 70; font-size: clamp(34px, 4.6vw, 56px); line-height: 1; letter-spacing: -.01em; margin: 0 0 18px; max-width: 18ch; }
+  .lead { font-size: 18.5px; max-width: var(--measure); margin: 0 0 36px; color: #2c3a32; }
+  p { max-width: var(--measure); }
+  h3 { font-size: 19px; font-weight: 700; margin: 40px 0 10px; }
+
+  /* results vs targets */
+  .score { display: grid; grid-template-columns: 220px minmax(0, 1fr) 150px; gap: 24px; align-items: center; padding: 22px 0; border-top: 1px solid var(--rule); }
+  .score:last-child { border-bottom: 1px solid var(--rule); }
+  .score .what b { display: block; font-size: 17px; }
+  .score .what span { display: block; font-size: 14px; line-height: 1.4; color: var(--muted); margin-top: 2px; }
+  .track { position: relative; height: 34px; max-width: 620px; }
+  .track .base { position: absolute; left: 0; right: 0; top: 14px; height: 6px; background: var(--paper-2); border-radius: 3px; }
+  .track .fill { position: absolute; left: 0; top: 10px; height: 14px; background: var(--canopy); border-radius: 2px; }
+  .track .fill.low { background: var(--risk); }
+  .tick { position: absolute; top: 2px; bottom: 2px; width: 0; border-left: 2px solid var(--ink); }
+  .tick.soft { border-left: 2px dotted var(--muted); }
+  .tick.up em { top: -20px; }
+  .tick em { position: absolute; top: 34px; left: 0; transform: translateX(-50%); font-style: normal; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+  .verdict { font-weight: 700; font-size: 15px; }
+  .verdict.ok { color: var(--canopy); } .verdict.no { color: #b3283a; } .verdict.wait { color: var(--muted); }
+  .verdict small { display: block; font-weight: 400; color: var(--muted); font-size: 13.5px; }
+  .value { font-weight: 800; font-variation-settings: "wdth" 75; font-size: 30px; line-height: 1; }
+  .scores { margin-bottom: 18px; }
+  .scores .gap { padding-bottom: 34px; }
+  .scores .score:first-child { padding-top: 40px; }
+
+  /* tables */
+  table { width: 100%; max-width: 820px; border-collapse: collapse; font-size: 16px; }
+  th, td { text-align: right; padding: 11px 14px; border-bottom: 1px solid var(--rule); }
+  th:first-child, td:first-child { text-align: left; padding-left: 0; }
+  th { font-weight: 600; color: var(--muted); font-size: 14px; vertical-align: bottom; }
+  tr.mean td { font-weight: 700; border-bottom: 2px solid var(--ink); }
+  td.strong { font-weight: 700; }
+  .tscroll { overflow-x: auto; max-width: 820px; }
+  th { white-space: nowrap; }
+
+  .note { border-left: 4px solid var(--canopy); padding: 4px 0 4px 20px; margin: 30px 0 0; max-width: var(--measure); }
+  .note.warn { border-color: var(--loss); }
+  .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px; }
+  ul.plain { padding-left: 20px; margin: 0; max-width: var(--measure); }
+  ul.plain li { margin: 8px 0; }
+
+  /* pipeline */
+  ol.flow { list-style: none; padding: 0; margin: 8px 0 0; display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); counter-reset: f; position: relative; }
+  ol.flow::before { content: ""; position: absolute; top: 15px; left: 15px; right: 15px; height: 2px; background: var(--rule); }
+  ol.flow li { counter-increment: f; position: relative; padding-right: 10px; font-size: 14.5px; line-height: 1.35; color: var(--muted); }
+  ol.flow li::before { content: counter(f); display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
+                       background: var(--paper); border: 2px solid var(--ink); color: var(--ink); font-weight: 700; font-size: 14px; margin-bottom: 12px; position: relative; }
+  ol.flow li b { display: block; color: var(--ink); font-size: 15.5px; margin-bottom: 2px; }
+  ol.flow li.person::before { background: var(--canopy); border-color: var(--canopy); color: #fff; }
+  .loopback { margin-top: 18px; font-size: 15px; color: var(--muted); }
+
+  /* prototype */
+  .proto { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 380px); gap: 48px; align-items: start; }
+  .pmap { position: relative; border-radius: 4px; overflow: hidden; }
+  .pmap img { width: 100%; display: block; image-rendering: pixelated; }
+  .pin { position: absolute; transform: translate(-50%, -50%); min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px;
+         background: #fff; color: var(--ink); font-size: 12.5px; font-weight: 700; display: grid; place-items: center; box-shadow: 0 1px 4px rgba(0,0,0,.4);
+         border: 0; cursor: pointer; font-family: inherit; }
+  .pin[aria-pressed=true] { background: var(--ink); color: #fff; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; color: var(--muted); margin-top: 12px; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 7px; vertical-align: -1px; }
+  .phone { background: #fff; border: 1px solid var(--rule); border-radius: 22px; padding: 18px 16px 22px; }
+  .phone .from { font-size: 13px; color: var(--muted); text-align: center; margin-bottom: 14px; }
+  .sms { background: var(--paper-2); border-radius: 16px 16px 16px 4px; padding: 11px 14px; font-size: 15px; line-height: 1.45; margin: 0 24px 10px 0; }
+  .sms.me { background: var(--canopy); color: #fff; border-radius: 16px 16px 4px 16px; margin: 4px 0 0 auto; width: fit-content; }
+  .pstats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; margin: 0 0 32px; max-width: 860px; }
+  .pstats div b { display: block; font-weight: 800; font-variation-settings: "wdth" 75; font-size: 30px; line-height: 1.1; }
+  .pstats div span { font-size: 14px; color: var(--muted); }
+
+  pre { background: var(--ink); color: #dfe8e1; padding: 20px 22px; border-radius: 4px; overflow-x: auto; font-size: 14.5px; line-height: 1.6; max-width: 860px; }
+  footer { margin-top: 100px; padding: 28px 0 48px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
+  footer p { margin: 4px 0; }
+
+  @media (max-width: 960px) {
+    .intro, .viewer, .proto, .cols { grid-template-columns: 1fr; }
+    .intro { gap: 20px; }
+    .score { grid-template-columns: 1fr; gap: 8px; padding: 20px 0 30px; }
+    .score .track { margin-bottom: 26px; }
+    .scores .score:first-child { padding-top: 44px; }
+    ol.flow { grid-template-columns: 1fr; gap: 0; }
+    ol.flow::before { top: 15px; bottom: 15px; left: 15px; right: auto; width: 2px; height: auto; }
+    ol.flow li { display: grid; grid-template-columns: 32px 1fr; gap: 0 14px; padding: 0 0 16px; }
+    ol.flow li::before { margin: 0; grid-row: span 2; }
+    .pstats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 560px) {
+    .wrap { padding: 0 18px; }
+    .bar nav a:not(.gh) { display: none; }
+    th, td { padding: 9px 6px; font-size: 14.5px; }
+  }
 </style>
 </head>
 <body>
-<header class="hero">
-  <div class="wrap">
-    <div class="eyebrow">Phase 2 · validation on real satellite data · December 2026</div>
-    <h1>ForestWatch Sentinel</h1>
-    <p class="lede">Satellite early warning for forest loss in Nigeria. It finds new clearing, forecasts where clearing is likely next, and sends a short alert to a field team who confirm it on the ground.</p>
-    <div class="tags">
-      <span class="tag">Study area: Oban forest belt, Cross River State</span>
-      <span class="tag">Sentinel-2 · 10 m</span>
-      <span class="tag">Hansen Global Forest Change · 30 m</span>
-      <span class="tag">300 m forecast cells</span>
+<div class="wrap">
+  <header class="bar">
+    <a class="mark" href="#">ForestWatch Sentinel</a>
+    <nav aria-label="Sections">
+      <a href="#results">Results</a><a href="#forecast">Forecast</a><a href="#detection">Detection</a><a href="#method">Method</a>
+      <a class="gh" href="https://github.com/Mozzicato/ForestWatch">Code on GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="intro">
+        <h1>Clearing spreads from clearing.</h1>
+        <div>
+          <p>ForestWatch Sentinel reads free satellite images of Nigeria's forests, flags where trees have gone and ranks where clearing is likely next, so a ranger can check before the next patch falls.</p>
+          <p class="where">Tested on real data from the Oban forest belt, Cross River State.</p>
+        </div>
+      </div>
+
+      <div class="viewer">
+        <div class="map" id="map" style="--ratio: 1">
+          <img src="img/before.jpg" alt="Sentinel-2 image of the study area, dry season 2022 to 2023">
+          <img class="after" src="img/after.jpg" alt="Sentinel-2 image of the study area, dry season 2024 to 2025">
+          <img class="lyr" id="lyr-risk" src="img/layer_risk.png" alt="">
+          <img class="lyr" id="lyr-loss" src="img/layer_loss.png" alt="" hidden>
+          <img class="lyr" id="lyr-detected" src="img/layer_detected.png" alt="" hidden>
+          <span class="date l">Dec 2022 – Feb 2023</span>
+          <span class="date r">Dec 2024 – Feb 2025</span>
+          <div class="scale" id="scale"><i style="width: 90px"></i>5 km</div>
+          <div class="divider" aria-hidden="true"><div class="knob"><svg viewBox="0 0 20 20" fill="none" stroke="#15211b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5 2 10l5 5M13 5l5 5-5 5"/></svg></div></div>
+          <input type="range" id="split" min="0" max="100" value="50" aria-label="Compare before and after: move left to show more of the 2024 to 2025 image">
+        </div>
+
+        <div class="panel">
+          <h2>Show on the map</h2>
+          <label class="toggle" style="--c: var(--risk)">
+            <input type="checkbox" data-layer="lyr-risk" checked><span class="sw"></span>
+            <b>Forecast for 2024</b><span class="d">The 15% of forest cells ranked most at risk, using data up to 2023 only.</span>
+          </label>
+          <label class="toggle" style="--c: var(--loss)">
+            <input type="checkbox" data-layer="lyr-loss"><span class="sw"></span>
+            <b>Clearing in 2024</b><span class="d">What actually happened, from Hansen Global Forest Change.</span>
+          </label>
+          <label class="toggle" style="--c: var(--detect)">
+            <input type="checkbox" data-layer="lyr-detected"><span class="sw"></span>
+            <b>Found by ForestWatch</b><span class="d">Loss our detector picked out by comparing the two images.</span>
+          </label>
+          <p class="hint">Drag across the map to compare the two dry seasons. Turn on <i>Clearing in 2024</i> with the forecast to see how much it caught.</p>
+        </div>
+      </div>
     </div>
-  </div>
-</header>
-<nav><div class="wrap">
-  <a href="#scorecard">Scorecard</a><a href="#forecast">Forecast</a><a href="#detection">Detection</a>
-  <a href="#how">How it works</a><a href="#practice">Prototype</a><a href="#data">Data and ethics</a><a href="#run">Run it</a>
-</div></nav>
 
-<main class="wrap">
-  <section id="scorecard">
-    <h2>Scorecard against the proposal's targets</h2>
-    <p class="sub">Real data, about 22 km × 22 km around 5.2–5.4°N, 8.45–8.65°E. Every figure below comes from <code>validate_real.py</code>; nothing has been tuned on the test labels.</p>
-    <div class="grid g4" id="kpis"></div>
-  </section>
+    <section id="results">
+      <h2 class="big">How it did against the targets we set</h2>
+      <p class="lead">The proposal set four targets before any real data was used. On real imagery the forecast clears its target, detection falls well short, and two targets can only be measured with a field partner.</p>
+      <div class="scores" id="scores"></div>
+    </section>
 
-  <section id="forecast">
-    <h2>Forecast: where will clearing happen next?</h2>
-    <p class="sub" id="fc-sub"></p>
-    <div class="card">
-      <table>
-        <thead><tr><th>Year forecast</th><th class="num">Cells cleared</th><th class="num">Model: top 15% catch</th><th class="num">Simple rule</th><th class="num">Random</th><th class="num">Model AUC</th><th class="num">Watch list (top 10) hits</th></tr></thead>
-        <tbody id="fc-rows"></tbody>
-      </table>
-    </div>
-    <div class="callout" id="fc-note"></div>
-    <figure><img src="img/real_forecast.png" alt="Forecast risk map and top 15% cells versus actual clearing in the study area" loading="lazy">
-      <figcaption>Left: forecast risk for each ~300 m forest cell, made only from data up to the year before. Right: the top 15% of cells compared with where Hansen recorded clearing that year.</figcaption></figure>
-  </section>
+    <section id="forecast">
+      <h2 class="big">The forecast works, mostly because clearing is predictable</h2>
+      <p class="lead" id="fc-lead"></p>
+      <div class="tscroll"><table>
+        <thead><tr><th>Year</th><th>Cells cleared</th><th>Top 15% caught</th><th>Simple rule</th><th>Random</th><th>AUC</th><th>Hits in top 10</th></tr></thead>
+        <tbody id="fc-rows" class="num"></tbody>
+      </table></div>
+      <div class="note" id="fc-note"></div>
+    </section>
 
-  <section id="detection">
-    <h2>Detection: finding loss in Sentinel-2 images</h2>
-    <p class="sub" id="dt-sub"></p>
-    <div class="grid g4" id="dt-kpis"></div>
-    <div class="callout">
-      <b>Detection is not yet good enough.</b> Comparing red/near-infrared greenness (NDVI) between two dry-season composites misses most loss that Hansen records. Dense tropical canopy keeps NDVI high even after selective logging or partial clearing, harmattan haze shifts the whole scene from year to year, and Hansen's yearly loss includes clearing that has already started to regrow by the next dry season.
-      <ul class="clean">
-        <li><b>Next:</b> add the shortwave-infrared bands (NBR) and Sentinel-1 radar, use several images through the year instead of one composite each side, and train a classifier on Hansen labels from other years.</li>
-      </ul>
-    </div>
-    <figure><img src="img/real_detection.jpg" alt="Sentinel-2 composites before and after, and detected loss compared with Hansen 2024 loss" loading="lazy">
-      <figcaption>Left and centre: false-colour composites (vegetation green, bare ground brown). Right: cyan where both ForestWatch and Hansen mark 2024 loss, magenta where only ForestWatch does, yellow where only Hansen does.</figcaption></figure>
-  </section>
+    <section id="detection">
+      <h2 class="big">Detection misses most clearing so far</h2>
+      <p class="lead" id="dt-lead"></p>
+      <div class="pstats num" id="dt-stats"></div>
+      <div class="cols">
+        <div>
+          <h3 style="margin-top:0">Why it misses</h3>
+          <ul class="plain">
+            <li>Dense canopy stays green in red and near-infrared light even after selective logging or partial clearing.</li>
+            <li>Harmattan haze shifts the whole scene from one dry season to the next. The threshold now adapts to that, which doubled the score, but it is still a single blunt cut-off.</li>
+            <li>Some land cleared in 2024 is already green again with crops or regrowth by the next dry season.</li>
+          </ul>
+        </div>
+        <div>
+          <h3 style="margin-top:0">What we try next</h3>
+          <ul class="plain">
+            <li>Add shortwave-infrared bands, which separate bare soil and dead wood from leaves far better.</li>
+            <li>Add Sentinel-1 radar, which sees through cloud and responds to tree structure, not colour.</li>
+            <li>Use every clear image through the year instead of one composite each side.</li>
+            <li>Train a classifier on Hansen loss from other years and areas instead of a fixed rule.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
 
-  <section id="how">
-    <h2>How it works</h2>
-    <p class="sub">Detection feeds the forecast, the forecast feeds the watch list, and a person's reply closes the loop by retraining the models.</p>
-    <div class="steps">
-      <div class="step"><b>Imagery</b>Sentinel-2 plus radar</div>
-      <div class="step"><b>Prepare</b>mask cloud, build dry-season composites</div>
-      <div class="step"><b>Detect loss</b>baseline vs current image</div>
-      <div class="step"><b>Label cause</b>farm, road, mining, logging</div>
-      <div class="step"><b>Alert</b>place, hectares, confidence</div>
-      <div class="step"><b>Forecast</b>score every 300 m cell</div>
-      <div class="step"><b>Watch list</b>top 10 cells with a reason</div>
-      <div class="step human"><b>Field check</b>ranger replies YES or NO</div>
-      <div class="step"><b>Retrain</b>replies become new labels</div>
-    </div>
-  </section>
+    <section id="method">
+      <h2 class="big">From a satellite pass to a ranger's reply</h2>
+      <p class="lead">Nine steps, with a person making the final call. Each reply goes back into the model, so it learns most where monitors are active.</p>
+      <ol class="flow">
+        <li><b>Imagery</b>Sentinel-2, plus radar later</li>
+        <li><b>Prepare</b>Remove cloud, build dry-season composites</li>
+        <li><b>Detect loss</b>Compare baseline and current images</li>
+        <li><b>Label cause</b>Farm, road, mining or logging</li>
+        <li><b>Alert</b>Place, hectares, confidence</li>
+        <li><b>Forecast</b>Score every 300 m forest cell</li>
+        <li><b>Watch list</b>Top 10 cells, each with a reason</li>
+        <li class="person"><b>Field check</b>A ranger replies YES or NO</li>
+        <li><b>Retrain</b>Replies become new labels</li>
+      </ol>
+      <p class="loopback">Step 9 feeds back into steps 4 and 6.</p>
+    </section>
 
-  <section id="practice">
-    <h2>The prototype on practice scenes</h2>
-    <p class="sub">Before real data, all three parts were built and tested on generated 6 km × 6 km practice scenes. These are synthetic, so they show the method runs end to end, not how accurate it is on real forest.</p>
-    <div class="grid g4" id="pr-kpis"></div>
-    <div class="grid g2">
-      <figure><img src="img/practice_detection.jpg" alt="Practice scene with detected loss patches coloured by cause" loading="lazy"><figcaption>Detected patches coloured by likely cause, numbered by alert.</figcaption></figure>
-      <figure><img src="img/practice_forecast.jpg" alt="Practice scene forecast risk with watch-list cells" loading="lazy"><figcaption>Forecast risk with the top-10 watch list (green = cleared, cyan = not), × marks actual clearing.</figcaption></figure>
-    </div>
-    <h3>What a field monitor receives</h3>
-    <div class="grid g2" id="msgs"></div>
-  </section>
+    <section id="prototype">
+      <h2 class="big">The full loop, on a practice forest</h2>
+      <p class="lead">Before real data, all three parts were built and run end to end on generated 6 km practice scenes. These are synthetic, so they show the loop works, not how accurate it is in a real forest.</p>
+      <div class="pstats num" id="pr-stats"></div>
+      <div class="proto">
+        <div>
+          <div class="pmap" id="pmap"><img src="img/practice.jpg" alt="Practice forest scene with detected clearings coloured by likely cause"></div>
+          <div class="legend" id="plegend"></div>
+        </div>
+        <div class="phone" aria-label="Example messages to a field monitor">
+          <div class="from">Messages from ForestWatch</div>
+          <div id="msgs"></div>
+          <div class="sms me">YES (photo attached)</div>
+        </div>
+      </div>
+    </section>
 
-  <section id="data">
-    <h2>Data, ethics and limits</h2>
-    <div class="grid g2">
-      <div class="card"><h3 style="margin-top:0">Data</h3><ul class="clean">
-        <li><b>Sentinel-2 L2A</b> red and near-infrared, 10 m, from the free Earth Search catalogue on AWS. Dry-season (Dec–Feb) median composites with cloud and shadow removed.</li>
-        <li><b>Hansen Global Forest Change v1.12</b>: tree cover in 2000 and yearly loss to 2024, 30 m. Used as training labels and as the check.</li>
-        <li>Forest = at least 30% canopy in 2000 (Global Forest Watch convention).</li></ul></div>
-      <div class="card"><h3 style="margin-top:0">Ethics and limits</h3><ul class="clean">
-        <li>Exact locations of suspected illegal clearing are sensitive. Live alerts go only to named forestry officers and trusted monitors; this page shows validation results only, not alert coordinates.</li>
-        <li>Field replies ask for photos of land, not people; monitors take part by consent.</li>
-        <li>A forecast ranks likelihood; it is not proof. A person confirms before anyone acts.</li>
-        <li>Hansen labels have their own errors, so "agreement with Hansen" is a proxy for accuracy, not ground truth.</li></ul></div>
-    </div>
-  </section>
+    <section id="data">
+      <h2 class="big">Data, care and limits</h2>
+      <div class="cols">
+        <div>
+          <h3 style="margin-top:0">Data</h3>
+          <ul class="plain">
+            <li><b>Sentinel-2 L2A</b>, 10 m, from the free Earth Search catalogue. Dry-season (December to February) median composites with cloud and shadow removed.</li>
+            <li><b>Hansen Global Forest Change v1.12</b>: tree cover in 2000 and yearly loss to 2024, 30 m. Used to train and to check.</li>
+            <li>Forest means at least 30% canopy in 2000, as Global Forest Watch counts it.</li>
+            <li>Hansen has its own errors, so agreement with Hansen stands in for accuracy; it is not ground truth.</li>
+          </ul>
+        </div>
+        <div>
+          <h3 style="margin-top:0">Care</h3>
+          <ul class="plain">
+            <li>Exact locations of suspected illegal clearing are sensitive. Live alerts go only to named forestry officers and trusted monitors. This page shows past, already public loss data, not live alerts.</li>
+            <li>Field replies ask for photos of land, not people. Monitors take part by consent.</li>
+            <li>A forecast ranks likelihood. It does not prove an offence; a person confirms before anyone acts.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
 
-  <section id="run">
-    <h2>Run it yourself</h2>
-    <pre>git clone https://github.com/Mozzicato/ForestWatch
+    <section id="run">
+      <h2 class="big">Run it yourself</h2>
+      <pre>git clone https://github.com/Mozzicato/ForestWatch
 cd ForestWatch
 pip install -r requirements.txt
-python validate_real.py     # downloads data (~10 min first time), writes results/
-streamlit run app.py        # interactive dashboard on the practice scenes
-python build_site.py        # rebuilds this page in web/</pre>
-  </section>
-</main>
-<footer><div class="wrap">ForestWatch Sentinel · hackathon project, December 2026 · Imagery: Copernicus Sentinel-2 (ESA). Loss data: Hansen/UMD/Google/USGS/NASA, Global Forest Change.</div></footer>
+python validate_real.py   # downloads ~60 MB of data the first time, writes results/
+streamlit run app.py      # interactive dashboard on the practice scenes
+python build_site.py      # rebuilds this page</pre>
+    </section>
+  </main>
+
+  <footer>
+    <p>ForestWatch Sentinel, a hackathon project from December 2026.</p>
+    <p>Imagery: Copernicus Sentinel-2, ESA. Forest loss: Hansen, University of Maryland, Google, USGS and NASA, Global Forest Change.</p>
+  </footer>
+</div>
 
 <script>
-const pct = (x, d = 0) => (x * 100).toFixed(d) + "%";
+const pct = x => Math.round(x * 100) + "%";
 const f2 = x => x.toFixed(2);
-const card = (label, val, note, status) =>
-  `<div class="card kpi">${status ? `<span class="status ${status[0]}">${status[1]}</span>` : ""}<div class="label">${label}</div><div class="val">${val}</div><div class="note">${note}</div></div>`;
+const $ = id => document.getElementById(id);
 
-fetch("results.json").then(r => r.json()).then(({ real, practice }) => {
+/* before/after slider and layers */
+const map = $("map"), split = $("split");
+const setSplit = v => map.style.setProperty("--split", v + "%");
+split.addEventListener("input", () => setSplit(split.value));
+document.querySelectorAll("[data-layer]").forEach(cb =>
+  cb.addEventListener("change", () => { $(cb.dataset.layer).hidden = !cb.checked; }));
+
+fetch("results.json").then(r => r.json()).then(({ real, map: m, practice }) => {
+  map.style.setProperty("--ratio", m.width + " / " + m.height);
+  const kmWide = m.width * m.pixel_m / 1000;
+  const sc = $("scale");
+  const update = () => { sc.querySelector("i").style.width = (5 / kmWide) * map.clientWidth + "px"; };
+  update(); addEventListener("resize", update);
+
+  /* one reveal on load: sweep from the before image to the split */
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const t0 = performance.now(), from = 96, to = 50;
+    const step = t => { const k = Math.min((t - t0) / 1400, 1), e = 1 - Math.pow(1 - k, 3);
+      const v = from + (to - from) * e; setSplit(v); split.value = v; if (k < 1) requestAnimationFrame(step); };
+    setSplit(from); setTimeout(() => requestAnimationFrame(step), 450);
+  }
+
+  /* scorecard */
   const fm = real.forecast.mean, d = real.detection;
-  document.getElementById("kpis").innerHTML = [
-    card("Forecast: top 15% of cells catch", pct(fm.model_capture), `of next year's clearing · target ≥ 40% · random 15%`,
-         fm.model_capture >= 0.40 ? ["met", "Target met"] : ["miss", "Below target"]),
-    card("Loss detection (pixel)", `P ${f2(d.pixel.precision)} · R ${f2(d.pixel.recall)}`, "against Hansen 2024 loss · target ≥ 0.80 each",
-         d.pixel.precision >= 0.8 && d.pixel.recall >= 0.8 ? ["met", "Target met"] : ["miss", "Below target"]),
-    card("Cause labels", "not yet tested", "no real cause labels exist; needs field visits or high-detail imagery", ["pending", "Needs field data"]),
-    card("Field loop", "pilot", "≥ 70% of alerts answered in 7 days · measured in Phase 3", ["pending", "Phase 3"]),
+  const bar = (val, ticks, low) =>
+    `<div class="track" aria-hidden="true"><div class="base"></div><div class="fill${low ? " low" : ""}" style="width:${val * 100}%"></div>` +
+    ticks.map(([x, label, soft, up]) => `<div class="tick${soft ? " soft" : ""}${up ? " up" : ""}" style="left:${x * 100}%"><em>${label}</em></div>`).join("") + `</div>`;
+  const row = (what, sub, value, track, verdict, cls, small, gap) =>
+    `<div class="score${gap ? " gap" : ""}"><div class="what"><b>${what}</b><span>${sub}</span></div>` +
+    `<div>${value ? `<div class="value num">${value}</div>` : ""}${track || ""}</div>` +
+    `<div class="verdict ${cls}">${verdict}<small>${small}</small></div></div>`;
+  $("scores").innerHTML = [
+    row("Forecast", "Share of next year's clearing in the top 15% of cells", pct(fm.model_capture),
+        bar(fm.model_capture, [[0.15, "random 15%", true], [fm.rule_capture, "simple rule " + pct(fm.rule_capture), true, true], [0.40, "target 40%"]]),
+        fm.model_capture >= 0.4 ? "Target met" : "Below target", fm.model_capture >= 0.4 ? "ok" : "no", "2022 to 2024, held-out area", true),
+    row("Detection: recall", "Share of 2024 clearing that was found", pct(d.pixel.recall),
+        bar(d.pixel.recall, [[0.80, "target 80%"]], true), "Below target", "no", "pixel level, vs Hansen", true),
+    row("Detection: precision", "Share of what was found that was real clearing", pct(d.pixel.precision),
+        bar(d.pixel.precision, [[0.80, "target 80%"]], true), "Below target", "no", "pixel level, vs Hansen", true),
+    row("Cause labels", "Farm, road, mining or logging, at least 80% right", "", `<p style="margin:0;color:var(--muted)">No real cause labels exist yet. Needs field visits or high-detail imagery.</p>`,
+        "Not tested", "wait", "needs field data"),
+    row("Field replies", "At least 70% of alerts answered within 7 days", "", `<p style="margin:0;color:var(--muted)">Measured during the field pilot with a forestry partner, February to April 2027.</p>`,
+        "Not tested", "wait", "needs the pilot"),
   ].join("");
 
-  document.getElementById("fc-sub").textContent =
-    `Trained on ${real.forecast.n_train.toLocaleString()} cell-years of Cross River forest outside the study area (${real.forecast.train.split(", ")[1]}), then tested inside the study area on ${real.forecast.test_years.join(", ")}. The test is held out in space and time.`;
-  document.getElementById("fc-rows").innerHTML = real.forecast.per_year.map(r =>
-    `<tr><td>${r.year}</td><td class="num">${r.model.positives} / ${r.model.cells}</td><td class="num"><b>${pct(r.model.capture)}</b></td><td class="num">${pct(r.rule.capture)}</td><td class="num">15%</td><td class="num">${f2(r.model.auc)}</td><td class="num">${r.model.watch_hits} / 10</td></tr>`).join("") +
-    `<tr><td><b>Mean</b></td><td></td><td class="num"><b>${pct(fm.model_capture)}</b></td><td class="num">${pct(fm.rule_capture)}</td><td class="num">15%</td><td class="num">${f2(fm.model_auc)}</td><td class="num">${fm.model_watch_hits.toFixed(1)} / 10</td></tr>`;
-  const gain = fm.model_capture - fm.rule_capture;
-  const note = document.getElementById("fc-note");
-  note.className = "callout good";
-  note.innerHTML = `<b>The forecast meets its target on real data.</b> The model's top 15% of cells catch ${pct(fm.model_capture)} of the next year's clearing, against 15% for random picking. ` +
-    `But a simple rule, "rank cells by clearing in and around them over the last three years", already catches ${pct(fm.rule_capture)}, so most of the skill comes from the plain fact that clearing spreads from earlier clearing. ` +
-    `The model adds ${(gain * 100).toFixed(0)} points, and it ranks the very top cells better: the ten-cell watch list holds ${fm.model_watch_hits.toFixed(1)} real clearings on average. ` +
-    `About ${pct(fm.base_rate)} of forest cells here see some clearing each year, which is why scores are higher than on the practice scenes.`;
+  /* forecast */
+  $("fc-lead").textContent = `The model learned from ${(real.forecast.n_train / 1e6).toFixed(1)} million cell-years of Cross River forest outside the study area, using clearing up to 2021. It was then asked, each year from 2022 to 2024, to rank the study area's forest cells using only data from the year before.`;
+  $("fc-rows").innerHTML = real.forecast.per_year.map(r =>
+    `<tr><td>${r.year}</td><td>${r.model.positives.toLocaleString()} of ${r.model.cells.toLocaleString()}</td><td class="strong">${pct(r.model.capture)}</td><td>${pct(r.rule.capture)}</td><td>15%</td><td>${f2(r.model.auc)}</td><td>${r.model.watch_hits}</td></tr>`).join("") +
+    `<tr class="mean"><td>Average</td><td></td><td>${pct(fm.model_capture)}</td><td>${pct(fm.rule_capture)}</td><td>15%</td><td>${f2(fm.model_auc)}</td><td>${fm.model_watch_hits.toFixed(1)}</td></tr>`;
+  const ruleHits = real.forecast.per_year.reduce((a, r) => a + r.rule.watch_hits, 0) / real.forecast.per_year.length;
+  $("fc-note").innerHTML = `<p style="margin:0">A plain rule, ranking cells by clearing in and around them over the last three years, already catches ${pct(fm.rule_capture)}. The model adds ${Math.round((fm.model_capture - fm.rule_capture) * 100)} points overall, but it is much better at the very top: its ten riskiest cells held ${fm.model_watch_hits.toFixed(1)} real clearings a year, against ${ruleHits.toFixed(1)} for the rule. That top ten is what a small ranger team can actually visit.</p>`;
 
-  document.getElementById("dt-sub").textContent =
-    `Median composites of ${d.baseline_scenes.length} clear Sentinel-2 scenes from the 2022/23 dry season and ${d.current_scenes.length} from 2024/25, so the whole of 2024 falls between them. Checked against ${d.truth}. The change threshold adapts to each image pair without using labels (scene shift ${f2(d.threshold.scene_shift)} NDVI, minimum drop ${f2(d.threshold.min_drop)}).`;
-  document.getElementById("dt-kpis").innerHTML = [
-    card("Pixel precision / recall", `${f2(d.pixel.precision)} / ${f2(d.pixel.recall)}`, `F1 ${f2(d.pixel.f1)} · target ≥ 0.80`),
-    card("300 m cell precision / recall", `${f2(d.cell_300m.precision)} / ${f2(d.cell_300m.recall)}`, `${d.cell_300m.loss_cells} cells with Hansen loss`),
-    card("Hansen loss patches found", `${d.patch.true_found} / ${d.patch.true_patches}`, "patches of at least 0.5 ha"),
-    card("Alerts on real loss", `${d.patch.detected_on_loss} / ${d.patch.detected}`, "detected patches touching Hansen 2024 loss"),
-  ].join("");
+  /* detection */
+  $("dt-lead").textContent = `We compared median images of ${d.baseline_scenes.length} clear Sentinel-2 passes from the 2022/23 dry season with ${d.current_scenes.length} from 2024/25, so all of 2024 falls between them, and checked the result against Hansen's 2024 loss. Nothing was tuned on those labels.`;
+  $("dt-stats").innerHTML = [
+    [`${d.patch.true_found} of ${d.patch.true_patches}`, "clearings of half a hectare or more were found"],
+    [`${d.patch.detected_on_loss} of ${d.patch.detected}`, "detections touch real 2024 clearing"],
+    [pct(d.cell_300m.recall), "of 300 m cells with clearing were flagged"],
+    [f2(d.pixel.f1), "pixel-level F1 score (target about 0.80)"],
+  ].map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join("");
 
+  /* prototype */
   const pm = practice.mean;
-  document.getElementById("pr-kpis").innerHTML = [
-    card("Detection F1", f2(pm.f1), "4 practice scenes with cloud and haze"),
-    card("Cause labels correct", `${pm.cause_ok} / ${pm.cause_total}`, pct(pm.cause_ok / pm.cause_total) + " on practice scenes"),
-    card("Forecast: top 15% catch", pct(pm.capture), "random 15%"),
-    card("Forecast AUC", f2(pm.auc), "ranking quality"),
-  ].join("");
-  document.getElementById("msgs").innerHTML = practice.messages.map(m => `<div class="msg">${m}</div>`).join("");
+  $("pr-stats").innerHTML = [
+    [f2(pm.f1), "detection F1 on scenes with cloud and haze"],
+    [`${pm.cause_ok} of ${pm.cause_total}`, "clearings given the right cause"],
+    [pct(pm.capture), "of clearing caught by the top 15% (random 15%)"],
+    [f2(pm.auc), "forecast ranking score (AUC)"],
+  ].map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join("");
+  const colours = ["var(--loss)", "var(--risk)", "#a878ff", "var(--detect)"];
+  $("plegend").innerHTML = practice.causes.map((c, i) => `<span><i style="background:${colours[i]}"></i>${c[0].toUpperCase() + c.slice(1)}</span>`).join("");
+  const msgs = $("msgs");
+  const show = a => { msgs.innerHTML = `<div class="sms">${a.msg}</div><div class="sms">${practice.messages[1]}</div>`; };
+  const pmap = $("pmap");
+  practice.alerts.forEach((a, i) => {
+    const b = document.createElement("button");
+    b.className = "pin num"; b.textContent = a.id; b.style.left = a.x * 100 + "%"; b.style.top = a.y * 100 + "%";
+    b.setAttribute("aria-label", `Alert ${a.id}: ${a.cause}, ${a.area_ha} hectares`); b.setAttribute("aria-pressed", i === 0);
+    b.addEventListener("click", () => { pmap.querySelectorAll(".pin").forEach(p => p.setAttribute("aria-pressed", p === b)); show(a); });
+    pmap.appendChild(b);
+  });
+  show(practice.alerts[0]);
 });
 </script>
 </body>

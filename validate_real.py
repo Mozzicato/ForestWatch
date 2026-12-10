@@ -77,6 +77,9 @@ plt.close(fig)
 
 # ---- forecast map (last test year) ----
 L = fc["last"]
+cell_tf = np.array(data.hansen(data.REGION)["transform"] * __import__("rasterio").Affine.scale(validate.CELL))[:6]
+np.savez_compressed(OUT / "forecast_last.npz", risk=L["risk"], cleared=L["cleared"], inside=L["inside"],
+                    year=L["year"], cell_transform=cell_tf)
 rows_, cols_ = np.nonzero(L["inside"])
 sl = np.s_[rows_.min():rows_.max() + 1, cols_.min():cols_.max() + 1]
 risk, cleared = L["risk"][sl], L["cleared"][sl]
