@@ -28,8 +28,7 @@ forestwatch/
   pipeline.py   end-to-end practice run + retrain on replies
   data.py       real data: Hansen GFC + Sentinel-2 composites (cached in data/)
   validate.py   Phase 2 experiments on real data
-  viz.py        shared map plots
-app.py          Streamlit dashboard (practice scenes)
+app.py          Streamlit dashboard: real study area + practice detect/forecast/verify loop
 run_demo.py     command-line practice run
 validate_real.py  real-data validation -> results/
 build_site.py   builds the static results page in web/
@@ -40,7 +39,7 @@ build_site.py   builds the static results page in web/
 ```bash
 pip install -r requirements.txt
 python validate_real.py   # first run downloads ~60 MB of Hansen and Sentinel-2 data (about 10 min)
-streamlit run app.py      # dashboard
+streamlit run app.py      # dashboard (add ?view=practice to open the practice loop)
 python build_site.py      # refresh web/ from results/
 ```
 
