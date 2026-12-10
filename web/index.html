@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ForestWatch Sentinel · validation results</title>
+<meta name="description" content="Satellite early warning for forest loss in Cross River State, Nigeria: detect, forecast, verify. Results on real Sentinel-2 and Hansen data.">
+<style>
+  :root {
+    --ink: #17231c; --muted: #5b6b61; --line: #d9e0da; --bg: #f7f6f1; --card: #ffffff;
+    --forest: #1f4d36; --leaf: #2f7d52; --amber: #c7801a; --red: #b3261e; --sky: #3b78b5;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  header.hero { background: var(--forest); color: #eef4ef; padding: 64px 0 48px; }
+  .eyebrow { text-transform: uppercase; letter-spacing: .12em; font-size: 12px; color: #a9c9b3; font-weight: 600; }
+  h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 600; font-size: clamp(32px, 5vw, 52px); line-height: 1.1; margin: 10px 0 16px; }
+  .lede { font-size: 19px; max-width: 720px; color: #d6e5da; }
+  .tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+  .tag { border: 1px solid #4f7a62; border-radius: 999px; padding: 4px 12px; font-size: 13px; color: #d6e5da; }
+  nav { position: sticky; top: 0; background: rgba(247,246,241,.94); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); z-index: 5; }
+  nav .wrap { display: flex; gap: 22px; overflow-x: auto; padding-top: 12px; padding-bottom: 12px; font-size: 14px; }
+  nav a { color: var(--muted); text-decoration: none; white-space: nowrap; }
+  nav a:hover { color: var(--forest); }
+  section { padding: 56px 0 8px; }
+  h2 { font-family: Georgia, serif; font-size: 30px; font-weight: 600; margin: 0 0 6px; }
+  h3 { font-size: 17px; margin: 28px 0 8px; }
+  .sub { color: var(--muted); max-width: 760px; margin: 0 0 24px; }
+  .grid { display: grid; gap: 16px; }
+  .g4 { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .g2 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; }
+  .kpi .label { font-size: 13px; color: var(--muted); }
+  .kpi .val { font-size: 34px; font-weight: 700; letter-spacing: -.01em; margin: 2px 0; font-variant-numeric: tabular-nums; }
+  .kpi .note { font-size: 13px; color: var(--muted); }
+  .status { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 999px; margin-bottom: 8px; }
+  .met { background: #e2f1e6; color: var(--leaf); }
+  .miss { background: #fbe9e7; color: var(--red); }
+  .pending { background: #eef0f2; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 15px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+  td.num, th.num { text-align: right; }
+  figure { margin: 20px 0 0; }
+  figure img { width: 100%; border-radius: 10px; border: 1px solid var(--line); background: #fff; display: block; }
+  figcaption { font-size: 14px; color: var(--muted); margin-top: 8px; }
+  .callout { border-left: 4px solid var(--amber); background: #fdf6ea; padding: 14px 18px; border-radius: 0 10px 10px 0; margin: 20px 0; }
+  .callout.good { border-color: var(--leaf); background: #eef7f0; }
+  .steps { counter-reset: s; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+  .step { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .step b { display: block; }
+  .step::before { counter-increment: s; content: counter(s); display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--forest); color: #fff; font-size: 12px; font-weight: 700; margin-bottom: 6px; }
+  .step.human { border-color: var(--sky); background: #eef4fb; }
+  .msg { font-family: ui-monospace, Consolas, monospace; font-size: 13.5px; background: #10251a; color: #d9eadf; padding: 14px 16px; border-radius: 10px; white-space: pre-wrap; }
+  ul.clean { padding-left: 18px; }
+  ul.clean li { margin: 6px 0; }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: 14px; background: #eceae2; padding: 1px 5px; border-radius: 4px; }
+  pre { background: #10251a; color: #d9eadf; padding: 16px; border-radius: 10px; overflow-x: auto; font-size: 14px; }
+  footer { margin-top: 64px; padding: 28px 0 40px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+  a { color: var(--leaf); }
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <div class="eyebrow">Phase 2 · validation on real satellite data · December 2026</div>
+    <h1>ForestWatch Sentinel</h1>
+    <p class="lede">Satellite early warning for forest loss in Nigeria. It finds new clearing, forecasts where clearing is likely next, and sends a short alert to a field team who confirm it on the ground.</p>
+    <div class="tags">
+      <span class="tag">Study area: Oban forest belt, Cross River State</span>
+      <span class="tag">Sentinel-2 · 10 m</span>
+      <span class="tag">Hansen Global Forest Change · 30 m</span>
+      <span class="tag">300 m forecast cells</span>
+    </div>
+  </div>
+</header>
+<nav><div class="wrap">
+  <a href="#scorecard">Scorecard</a><a href="#forecast">Forecast</a><a href="#detection">Detection</a>
+  <a href="#how">How it works</a><a href="#practice">Prototype</a><a href="#data">Data and ethics</a><a href="#run">Run it</a>
+</div></nav>
+
+<main class="wrap">
+  <section id="scorecard">
+    <h2>Scorecard against the proposal's targets</h2>
+    <p class="sub">Real data, about 22 km × 22 km around 5.2–5.4°N, 8.45–8.65°E. Every figure below comes from <code>validate_real.py</code>; nothing has been tuned on the test labels.</p>
+    <div class="grid g4" id="kpis"></div>
+  </section>
+
+  <section id="forecast">
+    <h2>Forecast: where will clearing happen next?</h2>
+    <p class="sub" id="fc-sub"></p>
+    <div class="card">
+      <table>
+        <thead><tr><th>Year forecast</th><th class="num">Cells cleared</th><th class="num">Model: top 15% catch</th><th class="num">Simple rule</th><th class="num">Random</th><th class="num">Model AUC</th><th class="num">Watch list (top 10) hits</th></tr></thead>
+        <tbody id="fc-rows"></tbody>
+      </table>
+    </div>
+    <div class="callout" id="fc-note"></div>
+    <figure><img src="img/real_forecast.png" alt="Forecast risk map and top 15% cells versus actual clearing in the study area" loading="lazy">
+      <figcaption>Left: forecast risk for each ~300 m forest cell, made only from data up to the year before. Right: the top 15% of cells compared with where Hansen recorded clearing that year.</figcaption></figure>
+  </section>
+
+  <section id="detection">
+    <h2>Detection: finding loss in Sentinel-2 images</h2>
+    <p class="sub" id="dt-sub"></p>
+    <div class="grid g4" id="dt-kpis"></div>
+    <div class="callout">
+      <b>Detection is not yet good enough.</b> Comparing red/near-infrared greenness (NDVI) between two dry-season composites misses most loss that Hansen records. Dense tropical canopy keeps NDVI high even after selective logging or partial clearing, harmattan haze shifts the whole scene from year to year, and Hansen's yearly loss includes clearing that has already started to regrow by the next dry season.
+      <ul class="clean">
+        <li><b>Next:</b> add the shortwave-infrared bands (NBR) and Sentinel-1 radar, use several images through the year instead of one composite each side, and train a classifier on Hansen labels from other years.</li>
+      </ul>
+    </div>
+    <figure><img src="img/real_detection.jpg" alt="Sentinel-2 composites before and after, and detected loss compared with Hansen 2024 loss" loading="lazy">
+      <figcaption>Left and centre: false-colour composites (vegetation green, bare ground brown). Right: cyan where both ForestWatch and Hansen mark 2024 loss, magenta where only ForestWatch does, yellow where only Hansen does.</figcaption></figure>
+  </section>
+
+  <section id="how">
+    <h2>How it works</h2>
+    <p class="sub">Detection feeds the forecast, the forecast feeds the watch list, and a person's reply closes the loop by retraining the models.</p>
+    <div class="steps">
+      <div class="step"><b>Imagery</b>Sentinel-2 plus radar</div>
+      <div class="step"><b>Prepare</b>mask cloud, build dry-season composites</div>
+      <div class="step"><b>Detect loss</b>baseline vs current image</div>
+      <div class="step"><b>Label cause</b>farm, road, mining, logging</div>
+      <div class="step"><b>Alert</b>place, hectares, confidence</div>
+      <div class="step"><b>Forecast</b>score every 300 m cell</div>
+      <div class="step"><b>Watch list</b>top 10 cells with a reason</div>
+      <div class="step human"><b>Field check</b>ranger replies YES or NO</div>
+      <div class="step"><b>Retrain</b>replies become new labels</div>
+    </div>
+  </section>
+
+  <section id="practice">
+    <h2>The prototype on practice scenes</h2>
+    <p class="sub">Before real data, all three parts were built and tested on generated 6 km × 6 km practice scenes. These are synthetic, so they show the method runs end to end, not how accurate it is on real forest.</p>
+    <div class="grid g4" id="pr-kpis"></div>
+    <div class="grid g2">
+      <figure><img src="img/practice_detection.jpg" alt="Practice scene with detected loss patches coloured by cause" loading="lazy"><figcaption>Detected patches coloured by likely cause, numbered by alert.</figcaption></figure>
+      <figure><img src="img/practice_forecast.jpg" alt="Practice scene forecast risk with watch-list cells" loading="lazy"><figcaption>Forecast risk with the top-10 watch list (green = cleared, cyan = not), × marks actual clearing.</figcaption></figure>
+    </div>
+    <h3>What a field monitor receives</h3>
+    <div class="grid g2" id="msgs"></div>
+  </section>
+
+  <section id="data">
+    <h2>Data, ethics and limits</h2>
+    <div class="grid g2">
+      <div class="card"><h3 style="margin-top:0">Data</h3><ul class="clean">
+        <li><b>Sentinel-2 L2A</b> red and near-infrared, 10 m, from the free Earth Search catalogue on AWS. Dry-season (Dec–Feb) median composites with cloud and shadow removed.</li>
+        <li><b>Hansen Global Forest Change v1.12</b>: tree cover in 2000 and yearly loss to 2024, 30 m. Used as training labels and as the check.</li>
+        <li>Forest = at least 30% canopy in 2000 (Global Forest Watch convention).</li></ul></div>
+      <div class="card"><h3 style="margin-top:0">Ethics and limits</h3><ul class="clean">
+        <li>Exact locations of suspected illegal clearing are sensitive. Live alerts go only to named forestry officers and trusted monitors; this page shows validation results only, not alert coordinates.</li>
+        <li>Field replies ask for photos of land, not people; monitors take part by consent.</li>
+        <li>A forecast ranks likelihood; it is not proof. A person confirms before anyone acts.</li>
+        <li>Hansen labels have their own errors, so "agreement with Hansen" is a proxy for accuracy, not ground truth.</li></ul></div>
+    </div>
+  </section>
+
+  <section id="run">
+    <h2>Run it yourself</h2>
+    <pre>git clone https://github.com/Mozzicato/ForestWatch
+cd ForestWatch
+pip install -r requirements.txt
+python validate_real.py     # downloads data (~10 min first time), writes results/
+streamlit run app.py        # interactive dashboard on the practice scenes
+python build_site.py        # rebuilds this page in web/</pre>
+  </section>
+</main>
+<footer><div class="wrap">ForestWatch Sentinel · hackathon project, December 2026 · Imagery: Copernicus Sentinel-2 (ESA). Loss data: Hansen/UMD/Google/USGS/NASA, Global Forest Change.</div></footer>
+
+<script>
+const pct = (x, d = 0) => (x * 100).toFixed(d) + "%";
+const f2 = x => x.toFixed(2);
+const card = (label, val, note, status) =>
+  `<div class="card kpi">${status ? `<span class="status ${status[0]}">${status[1]}</span>` : ""}<div class="label">${label}</div><div class="val">${val}</div><div class="note">${note}</div></div>`;
+
+fetch("results.json").then(r => r.json()).then(({ real, practice }) => {
+  const fm = real.forecast.mean, d = real.detection;
+  document.getElementById("kpis").innerHTML = [
+    card("Forecast: top 15% of cells catch", pct(fm.model_capture), `of next year's clearing · target ≥ 40% · random 15%`,
+         fm.model_capture >= 0.40 ? ["met", "Target met"] : ["miss", "Below target"]),
+    card("Loss detection (pixel)", `P ${f2(d.pixel.precision)} · R ${f2(d.pixel.recall)}`, "against Hansen 2024 loss · target ≥ 0.80 each",
+         d.pixel.precision >= 0.8 && d.pixel.recall >= 0.8 ? ["met", "Target met"] : ["miss", "Below target"]),
+    card("Cause labels", "not yet tested", "no real cause labels exist; needs field visits or high-detail imagery", ["pending", "Needs field data"]),
+    card("Field loop", "pilot", "≥ 70% of alerts answered in 7 days · measured in Phase 3", ["pending", "Phase 3"]),
+  ].join("");
+
+  document.getElementById("fc-sub").textContent =
+    `Trained on ${real.forecast.n_train.toLocaleString()} cell-years of Cross River forest outside the study area (${real.forecast.train.split(", ")[1]}), then tested inside the study area on ${real.forecast.test_years.join(", ")}. The test is held out in space and time.`;
+  document.getElementById("fc-rows").innerHTML = real.forecast.per_year.map(r =>
+    `<tr><td>${r.year}</td><td class="num">${r.model.positives} / ${r.model.cells}</td><td class="num"><b>${pct(r.model.capture)}</b></td><td class="num">${pct(r.rule.capture)}</td><td class="num">15%</td><td class="num">${f2(r.model.auc)}</td><td class="num">${r.model.watch_hits} / 10</td></tr>`).join("") +
+    `<tr><td><b>Mean</b></td><td></td><td class="num"><b>${pct(fm.model_capture)}</b></td><td class="num">${pct(fm.rule_capture)}</td><td class="num">15%</td><td class="num">${f2(fm.model_auc)}</td><td class="num">${fm.model_watch_hits.toFixed(1)} / 10</td></tr>`;
+  const gain = fm.model_capture - fm.rule_capture;
+  const note = document.getElementById("fc-note");
+  note.className = "callout good";
+  note.innerHTML = `<b>The forecast meets its target on real data.</b> The model's top 15% of cells catch ${pct(fm.model_capture)} of the next year's clearing, against 15% for random picking. ` +
+    `But a simple rule, "rank cells by clearing in and around them over the last three years", already catches ${pct(fm.rule_capture)}, so most of the skill comes from the plain fact that clearing spreads from earlier clearing. ` +
+    `The model adds ${(gain * 100).toFixed(0)} points, and it ranks the very top cells better: the ten-cell watch list holds ${fm.model_watch_hits.toFixed(1)} real clearings on average. ` +
+    `About ${pct(fm.base_rate)} of forest cells here see some clearing each year, which is why scores are higher than on the practice scenes.`;
+
+  document.getElementById("dt-sub").textContent =
+    `Median composites of ${d.baseline_scenes.length} clear Sentinel-2 scenes from the 2022/23 dry season and ${d.current_scenes.length} from 2024/25, so the whole of 2024 falls between them. Checked against ${d.truth}. The change threshold adapts to each image pair without using labels (scene shift ${f2(d.threshold.scene_shift)} NDVI, minimum drop ${f2(d.threshold.min_drop)}).`;
+  document.getElementById("dt-kpis").innerHTML = [
+    card("Pixel precision / recall", `${f2(d.pixel.precision)} / ${f2(d.pixel.recall)}`, `F1 ${f2(d.pixel.f1)} · target ≥ 0.80`),
+    card("300 m cell precision / recall", `${f2(d.cell_300m.precision)} / ${f2(d.cell_300m.recall)}`, `${d.cell_300m.loss_cells} cells with Hansen loss`),
+    card("Hansen loss patches found", `${d.patch.true_found} / ${d.patch.true_patches}`, "patches of at least 0.5 ha"),
+    card("Alerts on real loss", `${d.patch.detected_on_loss} / ${d.patch.detected}`, "detected patches touching Hansen 2024 loss"),
+  ].join("");
+
+  const pm = practice.mean;
+  document.getElementById("pr-kpis").innerHTML = [
+    card("Detection F1", f2(pm.f1), "4 practice scenes with cloud and haze"),
+    card("Cause labels correct", `${pm.cause_ok} / ${pm.cause_total}`, pct(pm.cause_ok / pm.cause_total) + " on practice scenes"),
+    card("Forecast: top 15% catch", pct(pm.capture), "random 15%"),
+    card("Forecast AUC", f2(pm.auc), "ranking quality"),
+  ].join("");
+  document.getElementById("msgs").innerHTML = practice.messages.map(m => `<div class="msg">${m}</div>`).join("");
+});
+</script>
+</body>
+</html>

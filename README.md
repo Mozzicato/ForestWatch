@@ -1,0 +1,52 @@
+# ForestWatch Sentinel
+
+Satellite early warning for forest loss in Nigeria. It **detects** new clearing, **forecasts** where clearing is likely next, and sends a short alert to a field team who **verify** it on the ground. Their YES/NO replies become new training labels.
+
+Study area for Phase 2: the Oban forest belt in Cross River State (about 22 km × 22 km, 5.20–5.40°N, 8.45–8.65°E).
+
+## Results on real data
+
+Full write-up with maps: see the deployed results page (`web/`). Numbers come from `results/real_validation.json`.
+
+| Part | Proposal target | Real-data result | Status |
+|---|---|---|---|
+| Forecast | top 15% of cells catch ≥ 40% of next year's clearing | **54%** mean (56%, 54%, 50% for 2022–2024); AUC 0.87; simple rule 50%, random 15% | met |
+| Loss detection | precision and recall ≥ 0.80 vs Hansen | pixel precision 0.33, recall 0.11; 103 of 362 loss patches ≥ 0.5 ha found | not met |
+| Cause labels | ≥ 80% correct | not testable yet: no real cause labels | needs field data |
+| Field loop | ≥ 70% of alerts answered in 7 days | Phase 3 pilot | pending |
+
+The forecast is held out in space and time: trained on Cross River forest outside the study area (label years 2010–2021), tested inside it on 2022–2024. A simple "near recent clearing" rule scores only a few points lower, so most of the skill comes from clearing spreading from earlier clearing.
+
+## Layout
+
+```
+forestwatch/
+  sim.py        practice scenes (synthetic 6 km reserve)
+  detect.py     loss detection + rule-based cause labels
+  forecast.py   cell forecast on practice scenes
+  alerts.py     field messages and simulated replies
+  pipeline.py   end-to-end practice run + retrain on replies
+  data.py       real data: Hansen GFC + Sentinel-2 composites (cached in data/)
+  validate.py   Phase 2 experiments on real data
+  viz.py        shared map plots
+app.py          Streamlit dashboard (practice scenes)
+run_demo.py     command-line practice run
+validate_real.py  real-data validation -> results/
+build_site.py   builds the static results page in web/
+```
+
+## Run
+
+```bash
+pip install -r requirements.txt
+python validate_real.py   # first run downloads ~60 MB of Hansen and Sentinel-2 data (about 10 min)
+streamlit run app.py      # dashboard
+python build_site.py      # refresh web/ from results/
+```
+
+## Data
+
+- Sentinel-2 L2A (ESA Copernicus), via the Earth Search STAC catalogue on AWS. No login needed.
+- Hansen/UMD/Google/USGS/NASA Global Forest Change v1.12. No login needed.
+
+Exact locations of suspected illegal clearing are sensitive: live alerts go only to named forestry officers and trusted monitors, never to a public map.

@@ -1,0 +1,147 @@
+{
+  "study_area": {
+    "name": "Oban forest belt, Cross River State",
+    "bbox_wgs84": [
+      8.45,
+      5.2,
+      8.65,
+      5.4
+    ]
+  },
+  "forecast": {
+    "train": "Cross River forest outside the study area, label years 2010-2021",
+    "test_years": [
+      2022,
+      2023,
+      2024
+    ],
+    "cell": "about 300 m",
+    "positive": ">= 3 Hansen pixels new loss",
+    "n_train": 2374627,
+    "per_year": [
+      {
+        "year": 2022,
+        "model": {
+          "cells": 5254,
+          "positives": 660,
+          "base_rate": 0.12561857632280168,
+          "capture": 0.5621212121212121,
+          "auc": 0.877872653395074,
+          "watch_hits": 10
+        },
+        "rule": {
+          "cells": 5254,
+          "positives": 660,
+          "base_rate": 0.12561857632280168,
+          "capture": 0.503030303030303,
+          "auc": 0.8611439822693632,
+          "watch_hits": 3
+        }
+      },
+      {
+        "year": 2023,
+        "model": {
+          "cells": 5189,
+          "positives": 690,
+          "base_rate": 0.13297359799576025,
+          "capture": 0.5449275362318841,
+          "auc": 0.8746341376988767,
+          "watch_hits": 7
+        },
+        "rule": {
+          "cells": 5189,
+          "positives": 690,
+          "base_rate": 0.13297359799576025,
+          "capture": 0.508695652173913,
+          "auc": 0.8594219005189558,
+          "watch_hits": 6
+        }
+      },
+      {
+        "year": 2024,
+        "model": {
+          "cells": 5148,
+          "positives": 752,
+          "base_rate": 0.14607614607614608,
+          "capture": 0.5013297872340425,
+          "auc": 0.8553724795752424,
+          "watch_hits": 7
+        },
+        "rule": {
+          "cells": 5148,
+          "positives": 752,
+          "base_rate": 0.14607614607614608,
+          "capture": 0.48936170212765956,
+          "auc": 0.8524284044489188,
+          "watch_hits": 2
+        }
+      }
+    ],
+    "mean": {
+      "model_capture": 0.5361261785290462,
+      "model_auc": 0.8692930902230644,
+      "model_watch_hits": 8.0,
+      "rule_capture": 0.5003625524439584,
+      "rule_auc": 0.8576647624124126,
+      "base_rate": 0.13488944013156934
+    }
+  },
+  "detection": {
+    "baseline_scenes": [
+      "S2A_32NMM_20230213_0_L2A",
+      "S2A_32NML_20230104_0_L2A",
+      "S2A_32NMM_20230104_0_L2A",
+      "S2A_32NMM_20221225_0_L2A",
+      "S2B_32NMM_20221230_0_L2A",
+      "S2B_32NMM_20221210_0_L2A",
+      "S2B_32NML_20221230_0_L2A",
+      "S2A_32NML_20221225_0_L2A",
+      "S2B_32NMM_20230109_0_L2A",
+      "S2B_32NMM_20221220_0_L2A",
+      "S2B_32NML_20230218_0_L2A",
+      "S2A_32NML_20230213_0_L2A",
+      "S2B_32NML_20221220_0_L2A",
+      "S2A_32NMM_20221215_0_L2A"
+    ],
+    "current_scenes": [
+      "S2A_32NMM_20241214_0_L2A",
+      "S2A_32NMM_20241224_0_L2A",
+      "S2B_32NMM_20250108_0_L2A",
+      "S2A_32NMM_20241204_0_L2A",
+      "S2B_32NMM_20250128_0_L2A",
+      "S2A_32NML_20241224_0_L2A",
+      "S2C_32NML_20241214_2_L2A",
+      "S2B_32NML_20241209_0_L2A",
+      "S2B_32NML_20250128_0_L2A",
+      "S2B_32NMM_20241229_0_L2A",
+      "S2C_32NMM_20250123_0_L2A",
+      "S2B_32NML_20250108_0_L2A"
+    ],
+    "truth": "Hansen loss 2024",
+    "threshold": {
+      "scene_shift": 0.10397094488143921,
+      "min_drop": 0.15853788703680038,
+      "tuned_on_labels": false
+    },
+    "pixel": {
+      "precision": 0.3303461151802384,
+      "recall": 0.11185349438836047,
+      "f1": 0.16712075967944665
+    },
+    "cell_300m": {
+      "precision": 0.4290657439446367,
+      "recall": 0.2098138747884941,
+      "loss_cells": 591
+    },
+    "patch": {
+      "detected": 932,
+      "detected_on_loss": 251,
+      "precision": 0.26931330472103004,
+      "true_patches": 362,
+      "true_found": 103,
+      "recall": 0.2845303867403315
+    },
+    "alerts": 489,
+    "alert_area_ha": 402.57
+  }
+}
