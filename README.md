@@ -2,6 +2,17 @@
 
 Satellite early warning for forest loss in Nigeria. It **detects** new clearing, **forecasts** where clearing is likely next, and sends a short alert to a field team who **verify** it on the ground. Their YES/NO replies become new training labels.
 
+## Check any forest
+
+Run `streamlit run app.py` and open **Check a forest**. Click any forest in Nigeria on the satellite map (or pick an example) and press **Check this area**. For a box about 22 km across it shows:
+
+- forest in 2000 and how much has been cleared each year since (Hansen Global Forest Change),
+- the ten 300 m patches most at risk of clearing next year, on a zoomable map with Google Maps links and a CSV download,
+- a local back-test: how much of that area's 2024 clearing a forecast made from data up to 2023 would have caught,
+- optionally, a Sentinel-2 satellite check of recent clearing (3 to 6 minutes).
+
+The first check of a new area downloads data for 15 to 40 seconds; repeat checks are instant. The forecast model (`models/forecast_crossriver.pkl`, built by `train_forecast.py`) was trained on Cross River with labels up to 2023, so the 2024 back-test is out-of-time everywhere. Back-tests on the example forests: Oban 50%, Afi 64%, Omo 46%, Okomu 46%, Ise 39% of 2024 clearing caught in the top 15% of cells (random 15%).
+
 Study area for Phase 2: the Oban forest belt in Cross River State (about 22 km × 22 km, 5.20–5.40°N, 8.45–8.65°E).
 
 ## Results on real data
@@ -28,7 +39,10 @@ forestwatch/
   pipeline.py   end-to-end practice run + retrain on replies
   data.py       real data: Hansen GFC + Sentinel-2 composites (cached in data/)
   validate.py   Phase 2 experiments on real data
-app.py          Streamlit dashboard: real study area + practice detect/forecast/verify loop
+  anywhere.py   "Check a forest": Hansen data, back-test and forecast for any area
+models/         trained forecast model used by the app
+train_forecast.py  rebuilds models/forecast_crossriver.pkl
+app.py          Streamlit dashboard: check any forest, study-area results, practice loop
 run_demo.py     command-line practice run
 validate_real.py  real-data validation -> results/
 build_site.py   builds the static results page in web/
@@ -39,7 +53,7 @@ build_site.py   builds the static results page in web/
 ```bash
 pip install -r requirements.txt
 python validate_real.py   # first run downloads ~60 MB of Hansen and Sentinel-2 data (about 10 min)
-streamlit run app.py      # dashboard (add ?view=practice to open the practice loop)
+streamlit run app.py      # dashboard (?view=study or ?view=practice open the other views)
 python build_site.py      # refresh web/ from results/
 ```
 

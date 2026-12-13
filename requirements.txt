@@ -1,8 +1,11 @@
 numpy
 scipy
 pandas
-scikit-learn
+scikit-learn==1.9.0
 matplotlib
-streamlit
+pillow
+streamlit>=1.40
+folium
+streamlit-folium
 rasterio
 pystac-client

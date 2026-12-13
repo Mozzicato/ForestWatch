@@ -13,7 +13,7 @@ import pandas as pd
 import streamlit as st
 from PIL import Image, ImageDraw, ImageFont
 
-from forestwatch import alerts, forecast as fc, pipeline
+from forestwatch import alerts, anywhere, data as fwdata, forecast as fc, pipeline, validate
 from forestwatch.sim import CAUSES, SIZE, YEARS
 
 ROOT = Path(__file__).parent
@@ -79,11 +79,12 @@ def font(size):
 
 
 # ---------------- header ----------------
-left, right = st.columns([3, 2], vertical_alignment="center")
+left, right = st.columns([2, 3], vertical_alignment="center")
 left.markdown('<div class="mark">ForestWatch Sentinel</div>', unsafe_allow_html=True)
 with right:
-    start = "Practice forest" if st.query_params.get("view") == "practice" else "Study area"
-    view = st.segmented_control("View", ["Study area", "Practice forest"], default=start,
+    VIEWS = {"check": "Check a forest", "study": "Study area results", "practice": "Practice forest"}
+    start = VIEWS.get(st.query_params.get("view"), "Check a forest")
+    view = st.segmented_control("View", list(VIEWS.values()), default=start,
                                 label_visibility="collapsed", key="view") or start
 
 
@@ -374,7 +375,220 @@ def practice():
                 st.caption(f"Each reply counts {pipeline.REPLY_WEIGHT}× a normal training label. Retraining takes a few seconds.")
 
 
-if view == "Study area":
+# =============== CHECK A FOREST (any area) ===============
+@st.cache_resource(show_spinner=False)
+def forecast_model():
+    return anywhere.load_model()
+
+
+def _data_url(im):
+    import base64
+    import io
+
+    buf = io.BytesIO()
+    im.save(buf, format="PNG", optimize=True)
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+@st.cache_data(show_spinner=False, max_entries=24)
+def run_check(lat, lon):
+    res = anywhere.analyse(lat, lon, forecast_model())
+    loss, risk, bounds = anywhere.overlays(res)
+    res.pop("hansen")  # keep the cache small
+    return res, dict(loss=_data_url(loss), risk=_data_url(risk), bounds=bounds)
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def run_satellite(lat, lon):
+    w, s, e, n = anywhere.box_around(lat, lon)
+    area = fwdata.Area(f"pt{lat:.3f}_{lon:.3f}", w, s, e, n)
+    h = fwdata.sub_area(anywhere.hansen_box(w - anywhere.PAD, s - anywhere.PAD, e + anywhere.PAD, n + anywhere.PAD), None, area)
+    dt = validate.detection_experiment(area=area, hansen=h, max_scenes=8, log=lambda *_: None)
+    c = dt["cur"]
+    img = np.stack([c["red"] * 0.92 / 0.25 + 0.08, c["nir"] * 0.55 / 0.45 + c["red"] * 0.38 / 0.25 + 0.08,
+                    c["red"] * 0.38 / 0.25 + 0.05], -1)
+    img = (np.clip(np.nan_to_num(img), 0, 1) * 255).astype(np.uint8)
+    pred = dt["det"]["loss"] & dt["valid"]
+    img[dt["truth"]] = LOSS
+    img[pred] = DETECT
+    step = 2
+    small = Image.fromarray(img).resize((img.shape[1] // step, img.shape[0] // step), Image.NEAREST)
+    return dict(pixel=dt["pixel"], patch=dt["patch"], alerts=len(dt["det"]["alerts"]),
+                area_ha=float(sum(a["area_ha"] for a in dt["det"]["alerts"])), scenes=(len(dt["base"]["scenes"]), len(dt["cur"]["scenes"]))), small
+
+
+ESRI_IMAGERY = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+
+
+def _set_example():
+    name = st.session_state.get("example")
+    if name in anywhere.EXAMPLES:
+        st.session_state.lat, st.session_state.lon = anywhere.EXAMPLES[name]
+
+
+def check_forest():
+    import folium
+    from streamlit_folium import st_folium
+
+    st.session_state.setdefault("lat", 6.85)
+    st.session_state.setdefault("lon", 4.40)
+    st.title("Check a forest")
+    st.markdown('<p class="sub">Click any forest in Nigeria on the map, or pick an example, then press <b>Check this area</b>. '
+                "ForestWatch looks at a box about 22 km across: how much forest it had, how much has been cleared each year, "
+                "and which 300 m patches are most at risk next.</p>", unsafe_allow_html=True)
+
+    c1, c2 = st.columns([1.45, 1], gap="large")
+    with c1:
+        lat0, lon0 = st.session_state.lat, st.session_state.lon
+        m = folium.Map(location=[lat0, lon0], zoom_start=9, tiles=None, control_scale=True)
+        folium.TileLayer(ESRI_IMAGERY, attr="Esri World Imagery", name="Satellite").add_to(m)
+        folium.TileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+                         attr="Esri", name="Places", overlay=True).add_to(m)
+        w, s, e, n = anywhere.box_around(lat0, lon0)
+        folium.Rectangle([[s, w], [n, e]], color="#f2c230", weight=3, fill=True, fill_opacity=0.08,
+                         tooltip="Area to check").add_to(m)
+        out = st_folium(m, height=470, use_container_width=True, returned_objects=["last_clicked"], key="picker")
+        click = (out or {}).get("last_clicked")
+        if click:
+            pt = (round(click["lat"], 4), round(click["lng"], 4))
+            if pt != st.session_state.get("last_click"):
+                st.session_state.last_click = pt
+                st.session_state.lat, st.session_state.lon = pt
+                st.rerun()
+        st.caption("Satellite background: Esri World Imagery. The yellow box is the area that will be checked.")
+    with c2:
+        st.selectbox("Example forests", ["Choose an example…"] + list(anywhere.EXAMPLES), key="example", on_change=_set_example)
+        a, b = st.columns(2)
+        a.number_input("Latitude (°N)", min_value=0.1, max_value=20.0, step=0.01, format="%.4f", key="lat")
+        b.number_input("Longitude (°E)", min_value=0.1, max_value=20.0, step=0.01, format="%.4f", key="lon")
+        lat, lon = float(st.session_state.lat), float(st.session_state.lon)
+        wN, sN, eN, nN = anywhere.NIGERIA
+        if not (wN <= lon <= eN and sN <= lat <= nN):
+            st.warning("This point is outside Nigeria. The check still runs, but the forecast was trained on Nigerian rainforest.")
+        go = st.button("Check this area", type="primary", width="stretch")
+        st.caption("The first check of a new area downloads Hansen forest-loss data and takes about 20 to 40 seconds. "
+                   "Areas checked before load instantly.")
+        if go:
+            with st.spinner("Downloading forest-loss data and running the forecast…"):
+                try:
+                    run_check(round(lat, 4), round(lon, 4))
+                    st.session_state.checked = (round(lat, 4), round(lon, 4))
+                except Exception as err:  # network or data errors: tell the user what to do
+                    st.error(f"Could not load data for this area: {err}. Check the internet connection and try again.")
+        recent = st.session_state.get("checked")
+        if recent:
+            st.markdown(f'<div class="note">Showing results for {recent[0]:.4f}°N, {recent[1]:.4f}°E below.</div>',
+                        unsafe_allow_html=True)
+
+    checked = st.session_state.get("checked")
+    if not checked:
+        st.info("Pick an area and press **Check this area** to see its results here.")
+        return
+    res, layers = run_check(*checked)
+    import folium
+    from streamlit_folium import st_folium
+    lat, lon = checked
+    st.divider()
+    st.header(f"Around {lat:.3f}°N, {lon:.3f}°E")
+    if res["forest_share"] < 0.05:
+        st.warning(f"Very little forest here: only {res['forest_share']:.0%} of this box had 30% or more tree cover in 2000, "
+                   "so there is little to forecast. Try clicking closer to a forest (dark green on the map).")
+    yearly = res["yearly"]
+    recent5 = yearly[-5:].sum()
+    share = res["lost"] / res["forest_2000"] if res["forest_2000"] else 0
+    back = res["back"]
+    st.markdown(stats([
+        (f"{res['forest_2000']:,.0f} ha", "forest in 2000 (30%+ tree cover)"),
+        (f"{res['lost']:,.0f} ha", f"cleared 2001 to {anywhere.LAST}, {share:.0%} of that forest"),
+        (f"{yearly[-1]:,.0f} ha", f"cleared in {anywhere.LAST} alone"),
+        ((f"{back['model']['capture']:.0%}" if back else "–"),
+         f"of {anywhere.LAST} clearing caught by last year's forecast here (random 15%)" if back else "not enough recent clearing to test the forecast here"),
+    ]), unsafe_allow_html=True)
+
+    d1, d2 = st.columns([1.2, 1], gap="large")
+    with d1:
+        rm = folium.Map(location=[lat, lon], zoom_start=11.5, zoom_snap=0.25, tiles=None, control_scale=True)
+        folium.TileLayer(ESRI_IMAGERY, attr="Esri World Imagery", name="Satellite").add_to(rm)
+        folium.raster_layers.ImageOverlay(layers["loss"], bounds=layers["bounds"], name="Clearing since 2001",
+                                          interactive=False).add_to(rm)
+        folium.raster_layers.ImageOverlay(layers["risk"], bounds=layers["bounds"], name=f"Risk for {anywhere.LAST + 1}",
+                                          interactive=False).add_to(rm)
+        w, s, e, n = res["bbox"]
+        folium.Rectangle([[s, w], [n, e]], color="#ffffff", weight=1.5, fill=False, dash_array="6 6").add_to(rm)
+        marks = folium.FeatureGroup(name="Watch list").add_to(rm)
+        for wc in res["watch"]:
+            gm = f"https://www.google.com/maps?q={wc['lat']:.5f},{wc['lon']:.5f}"
+            folium.Marker(
+                [wc["lat"], wc["lon"]],
+                icon=folium.DivIcon(html=f'<div style="width:24px;height:24px;border-radius:12px;background:#fff;'
+                                         f'color:#15211b;font:700 12px/24px Archivo,sans-serif;text-align:center;'
+                                         f'box-shadow:0 1px 4px rgba(0,0,0,.5)">{wc["rank"]}</div>', icon_size=(24, 24), icon_anchor=(12, 12)),
+                tooltip=f"#{wc['rank']}: {wc['reason']}",
+                popup=folium.Popup(f"<b>Watch patch #{wc['rank']}</b><br>{wc['reason']}<br>Risk {wc['risk']:.2f}<br>"
+                                   f"{wc['lat']:.4f}, {wc['lon']:.4f}<br><a href='{gm}' target='_blank'>Open in Google Maps</a>",
+                                   max_width=240),
+            ).add_to(marks)
+        folium.LayerControl(collapsed=False).add_to(rm)
+        st_folium(rm, height=560, use_container_width=True, returned_objects=[], key=f"result_{lat}_{lon}")
+        st.markdown(legend([(f"Cleared before {anywhere.LAST - 4}", (176, 150, 120)),
+                            (f"Cleared {anywhere.LAST - 4} to {anywhere.LAST - 1}", (214, 128, 52)),
+                            (f"Cleared in {anywhere.LAST}", LOSS), (f"Highest-risk 15% for {anywhere.LAST + 1}", RISK),
+                            ("Numbered: watch list", (255, 255, 255))]), unsafe_allow_html=True)
+        st.caption("Zoom and drag the map. Click a number for details. Use the box at the top right to turn layers on and off.")
+    with d2:
+        st.subheader(f"Watch list for {anywhere.LAST + 1}")
+        st.caption("The ten forest patches (about 300 m, at least 600 m apart) most likely to be cleared next. "
+                   "Open one in Google Maps to plan a visit.")
+        if res["watch"]:
+            wdf = pd.DataFrame([{"#": wc["rank"], "Risk": wc["risk"], "Why": wc["reason"],
+                                 "Latitude": round(wc["lat"], 5), "Longitude": round(wc["lon"], 5),
+                                 "Map": f"https://www.google.com/maps?q={wc['lat']:.5f},{wc['lon']:.5f}"} for wc in res["watch"]])
+            st.dataframe(wdf.drop(columns=["Latitude", "Longitude"]), hide_index=True, width="stretch", column_config={
+                "#": st.column_config.NumberColumn(width="small"),
+                "Risk": st.column_config.ProgressColumn(min_value=0, max_value=1, format="%.2f"),
+                "Map": st.column_config.LinkColumn("Open", display_text="Map")})
+            st.download_button("Download watch list (CSV)", wdf.drop(columns=["Map"]).to_csv(index=False),
+                               file_name=f"forestwatch_{lat:.3f}N_{lon:.3f}E.csv", mime="text/csv")
+        else:
+            st.write("No forest cells left to rank in this box.")
+        if back:
+            st.markdown(f'<div class="note">How much to trust it here: a forecast made from data up to {anywhere.LAST - 1} '
+                        f'would have caught <b>{back["model"]["capture"]:.0%}</b> of the {anywhere.LAST} clearing in its top 15% '
+                        f'of cells (random picking 15%, simple "near recent clearing" rule {back["rule"]["capture"]:.0%}), '
+                        f'and {back["model"]["watch_hits"]} of its top 10 cells were cleared.</div>', unsafe_allow_html=True)
+        st.caption("The model was trained on Cross River rainforest. Risk is a ranking for planning visits, not proof of an offence.")
+
+    st.subheader("Clearing year by year")
+    hist = pd.DataFrame({"Year": [str(y) for y in range(2001, anywhere.LAST + 1)], "Hectares cleared": yearly})
+    st.bar_chart(hist, x="Year", y="Hectares cleared", color=CANOPY, height=230)
+    st.caption(f"Last five years: {recent5:,.0f} ha. Source: Hansen Global Forest Change v1.12 (University of Maryland), 30 m.")
+
+    with st.expander("Check with satellite images (slower, about 3 to 6 minutes)"):
+        st.write("Compares Sentinel-2 images from the 2022/23 and 2024/25 dry seasons to find clearing directly, "
+                 "and checks the result against Hansen's 2024 loss. Detection is the weakest part of ForestWatch so far, "
+                 "so expect it to miss a lot.")
+        if st.button("Run the satellite check", key="sat"):
+            with st.spinner("Downloading and comparing Sentinel-2 images…"):
+                try:
+                    run_satellite(lat, lon)
+                    st.session_state.sat_done = checked
+                except Exception as err:
+                    st.error(f"Satellite check failed: {err}. Try again later; the image service may be busy.")
+        if st.session_state.get("sat_done") == checked:
+            sat, simg = run_satellite(lat, lon)
+            g1, g2 = st.columns([1.3, 1], gap="large")
+            g1.image(simg, width="stretch")
+            with g2:
+                st.markdown(legend([("Found by ForestWatch", DETECT), ("Clearing in 2024 (Hansen)", LOSS)]), unsafe_allow_html=True)
+                st.markdown(stats([(sat["alerts"], f"clearings found, {sat['area_ha']:,.0f} ha"),
+                                   (f"{sat['patch']['true_found']} of {sat['patch']['true_patches']}", "Hansen 2024 clearings (0.5 ha+) found"),
+                                   (f"{sat['pixel']['precision']:.0%}", "of what was found is real 2024 clearing")]).replace("--n:3", "--n:1"),
+                        unsafe_allow_html=True)
+
+
+if view == "Check a forest":
+    check_forest()
+elif view == "Study area results":
     study_area()
 else:
     practice()

@@ -160,15 +160,17 @@ def adaptive_threshold(b, c, k=3.0):
 
 # Baseline is the dry season BEFORE the loss year, current is the dry season after it, so the whole
 # calendar year of Hansen loss falls between the two images.
-def detection_experiment(base=("2022-12-01", "2023-02-28"), cur=("2024-12-01", "2025-02-28"), year=2024, log=print):
-    b = data.composite(data.STUDY, *base)
-    c = data.composite(data.STUDY, *cur)
+def detection_experiment(base=("2022-12-01", "2023-02-28"), cur=("2024-12-01", "2025-02-28"), year=2024, log=print,
+                         area=data.STUDY, hansen=None, max_scenes=14):
+    """area: any data.Area; hansen: its Hansen dict (defaults to the study area cut from the Cross River region)."""
+    b = data.composite(area, *base, max_scenes=max_scenes)
+    c = data.composite(area, *cur, max_scenes=max_scenes)
     nodata = ~np.isfinite(b["red"]) | ~np.isfinite(c["red"])
     shift, min_drop = adaptive_threshold(b, c)
     log(f"adaptive threshold: scene shift {shift:.3f}, min drop {min_drop:.3f} (no labels used)")
     det = detect((b["red"], b["nir"]), (c["red"], c["nir"]), nodata=nodata,
                  to_latlon=_utm_to_latlon(b["transform"]), px_m=10, shift=shift, min_drop=min_drop)
-    hs = data.sub_area(data.hansen(data.REGION), data.REGION, data.STUDY)
+    hs = hansen if hansen is not None else data.sub_area(data.hansen(data.REGION), data.REGION, data.STUDY)
     g = data.hansen_on_grid(hs, b["transform"], b["shape"])
     # forest at the baseline date: lost in the year before the loss year is excluded too
     forest_then = (g["treecover"] >= FOREST_PCT) & ~((g["lossyear"] > 0) & (g["lossyear"] < year - 2000))
