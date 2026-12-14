@@ -31,6 +31,9 @@
   .bar nav { display: flex; gap: 22px; font-size: 15px; }
   .bar nav a { color: var(--muted); text-decoration: none; }
   .bar nav a:hover { color: var(--ink); }
+  .bar nav a.app { color: var(--ink); font-weight: 700; }
+  .cta { display: inline-block; margin-top: 18px; padding: 12px 20px; background: var(--ink); color: #fff; border-radius: 6px; font-weight: 700; text-decoration: none; font-size: 17px; }
+  .cta:hover { opacity: .88; }
 
   /* hero */
   .hero { padding: 36px 0 28px; }
@@ -162,7 +165,7 @@
   }
   @media (max-width: 560px) {
     .wrap { padding: 0 18px; }
-    .bar nav a:not(.gh) { display: none; }
+    .bar nav a:not(.gh):not(.app) { display: none; }
     th, td { padding: 9px 6px; font-size: 14.5px; }
   }
 </style>
@@ -173,6 +176,7 @@
     <a class="mark" href="#">ForestWatch Sentinel</a>
     <nav aria-label="Sections">
       <a href="#results">Results</a><a href="#forecast">Forecast</a><a href="#detection">Detection</a><a href="#anywhere">Any forest</a><a href="#method">Method</a>
+      <a class="app" href="https://forestwa.streamlit.app/">Try it</a>
       <a class="gh" href="https://github.com/Mozzicato/ForestWatch">Code on GitHub</a>
     </nav>
   </header>
@@ -184,6 +188,7 @@
         <div>
           <p>ForestWatch Sentinel reads free satellite images of Nigeria's forests, flags where trees have gone and ranks where clearing is likely next, so a ranger can check before the next patch falls.</p>
           <p class="where">Tested on real data from the Oban forest belt, Cross River State.</p>
+          <a class="cta" href="https://forestwa.streamlit.app/">Check a forest yourself →</a>
         </div>
       </div>
 
@@ -263,7 +268,7 @@
 
     <section id="anywhere">
       <h2 class="big">Check any forest in Nigeria</h2>
-      <p class="lead">The dashboard is not limited to Oban. Click anywhere on the map, or pick an example forest, and it pulls Hansen forest-loss data for a 22 km box around that point, shows clearing year by year, and draws a 2025 watch list of the ten cells most at risk, each with a reason and a link to Google Maps. A new area takes 15 to 40 seconds.</p>
+      <p class="lead">The <a href="https://forestwa.streamlit.app/">online dashboard</a> is not limited to Oban. Click anywhere on the map, or pick an example forest, and it pulls Hansen forest-loss data for a 22 km box around that point, shows clearing year by year, and draws a 2025 watch list of the ten cells most at risk, each with a reason and a link to Google Maps. A new area takes 15 to 40 seconds.</p>
       <p class="lead">Every check also back-tests itself: the forecaster, trained only on clearing up to 2023, ranks the area's cells for 2024, and the page reports how much of the real 2024 clearing fell in its top 15%. That tells the user how far to trust the watch list in that particular forest.</p>
       <div class="tscroll"><table>
           <thead><tr><th>Forest</th><th style="text-align:left">State</th><th>2024 clearing caught by the top 15%</th><th>Simple rule</th></tr></thead>
@@ -276,6 +281,7 @@
           </tbody>
         </table></div>
       <p style="color:var(--muted)">The model beats the simple rule in four of the five forests, and loses in Omo. The target is 40%; Ise falls just short.</p>
+      <a class="cta" href="https://forestwa.streamlit.app/">Open the dashboard →</a>
     </section>
 
     <section id="method">
@@ -337,6 +343,7 @@
 
     <section id="run">
       <h2 class="big">Run it yourself</h2>
+      <p>Use the <a href="https://forestwa.streamlit.app/">online dashboard</a>, or run everything on your own computer:</p>
       <pre>git clone https://github.com/Mozzicato/ForestWatch
 cd ForestWatch
 pip install -r requirements.txt

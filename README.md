@@ -2,9 +2,11 @@
 
 Satellite early warning for forest loss in Nigeria. It **detects** new clearing, **forecasts** where clearing is likely next, and sends a short alert to a field team who **verify** it on the ground. Their YES/NO replies become new training labels.
 
+**Live dashboard: https://forestwa.streamlit.app/** · Results site: https://forestwatch-sentinel.vercel.app
+
 ## Check any forest
 
-Run `streamlit run app.py` and open **Check a forest**. Click any forest in Nigeria on the satellite map (or pick an example) and press **Check this area**. For a box about 22 km across it shows:
+Open the [live dashboard](https://forestwa.streamlit.app/) (or run `streamlit run app.py`) and use **Check a forest**. Click any forest in Nigeria on the satellite map (or pick an example) and press **Check this area**. For a box about 22 km across it shows:
 
 - forest in 2000 and how much has been cleared each year since (Hansen Global Forest Change),
 - the ten 300 m patches most at risk of clearing next year, on a zoomable map with Google Maps links and a CSV download,
