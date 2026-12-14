@@ -95,7 +95,20 @@ def _scale(item):
     return offset
 
 
-def _read(href, transform, height, width, resampling=Resampling.nearest):
+def _read(href, transform, height, width, resampling=Resampling.nearest, tries=3):
+    """Read one band onto the target grid, retrying transient network errors."""
+    import time
+
+    for attempt in range(tries):
+        try:
+            return _read_once(href, transform, height, width, resampling)
+        except rasterio.errors.RasterioIOError:
+            if attempt == tries - 1:
+                raise
+            time.sleep(2 * (attempt + 1))
+
+
+def _read_once(href, transform, height, width, resampling):
     with rasterio.open(href) as src, WarpedVRT(src, crs=UTM, transform=transform, height=height, width=width,
                                                resampling=resampling, nodata=0) as vrt:
         return vrt.read(1)
@@ -105,28 +118,40 @@ def _read(href, transform, height, width, resampling=Resampling.nearest):
 CLEAR = (4, 5, 6, 7)
 
 
-def _scene(item, grid):
-    transform, height, width = grid
+def _scene(item, grid, keys=("red", "nir")):
     scl = _read(item.assets["scl"].href, *grid)
     ok = np.isin(scl, CLEAR)
     if ok.mean() < 0.05:
         return None
     off = _scale(item)
     bands = []
-    for key in ("red", "nir"):
-        dn = _read(item.assets[key].href, *grid).astype(np.float32)
+    for key in keys:  # 20 m bands (swir16, swir22) are resampled to the 10 m grid
+        rs = Resampling.bilinear if key.startswith("swir") else Resampling.nearest
+        dn = _read(item.assets[key].href, *grid, resampling=rs).astype(np.float32)
         refl = (dn + off) / 10000
         refl[~ok | (dn == 0)] = np.nan
-        bands.append(refl)
+        bands.append(refl.astype(np.float16))
     return np.stack(bands), float(ok.mean())
 
 
-def composite(area, start, end, max_scenes=14, max_cloud=60):
-    """Median red/NIR composite of the clearest scenes between start and end (ISO dates). Cached.
+def _safe_scene(item, grid, bands):
+    """A scene that still fails after retries is skipped; the median uses the others."""
+    try:
+        return _scene(item, grid, bands)
+    except rasterio.errors.RasterioIOError as err:
+        print(f"skipping {item.id}: {err}")
+        return None
 
-    Returns dict(red, nir, valid_frac, transform, n_scenes, scenes).
+
+def composite(area, start, end, max_scenes=14, max_cloud=60, bands=("red", "nir")):
+    """Median composite of the clearest scenes between start and end (ISO dates). Cached.
+
+    bands: Earth Search asset keys, e.g. ("red", "nir", "swir16", "swir22").
+    Returns dict with one array per band plus n_valid, scenes, transform, shape.
     """
-    path = DATA / f"s2_{area.name}_{start}_{end}.npz"
+    bands = tuple(bands)
+    extra = "" if bands == ("red", "nir") else "_" + "-".join(bands) + f"_{max_scenes}"
+    path = DATA / f"s2_{area.name}_{start}_{end}{extra}.npz"
     grid = utm_grid(area)
     if not path.exists():
         from pystac_client import Client
@@ -144,7 +169,7 @@ def composite(area, start, end, max_scenes=14, max_cloud=60):
                 picked.append(it)
         picked = picked[:max_scenes]
         with rasterio.Env(**GDAL_ENV), ThreadPoolExecutor(6) as pool:
-            got = list(pool.map(lambda it: _scene(it, grid), picked))
+            got = list(pool.map(lambda it: _safe_scene(it, grid, bands), picked))
         stacks = [g[0] for g in got if g is not None]
         names = [it.id for it, g in zip(picked, got) if g is not None]
         if not stacks:
@@ -152,13 +177,14 @@ def composite(area, start, end, max_scenes=14, max_cloud=60):
         arr = np.stack(stacks)  # scenes, band, y, x
         med = np.empty(arr.shape[1:], np.float32)
         for r in range(0, arr.shape[2], 256):  # chunked to keep memory down
-            med[:, r:r + 256] = np.nanmedian(arr[:, :, r:r + 256], axis=0)
+            med[:, r:r + 256] = np.nanmedian(arr[:, :, r:r + 256].astype(np.float32), axis=0)
         valid = np.isfinite(arr[:, 0]).sum(0).astype(np.uint8)
         DATA.mkdir(exist_ok=True)
-        np.savez_compressed(path, red=med[0], nir=med[1], n_valid=valid, scenes=np.array(names))
+        np.savez_compressed(path, **{b: med[i] for i, b in enumerate(bands)}, n_valid=valid, scenes=np.array(names))
     z = np.load(path)
-    return dict(red=z["red"], nir=z["nir"], n_valid=z["n_valid"], scenes=list(z["scenes"]),
-                transform=grid[0], shape=(grid[1], grid[2]))
+    out = {b: z[b] for b in bands}
+    out.update(n_valid=z["n_valid"], scenes=list(z["scenes"]), transform=grid[0], shape=(grid[1], grid[2]))
+    return out
 
 
 def hansen_on_grid(h, transform, shape, resampling=Resampling.nearest):

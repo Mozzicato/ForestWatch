@@ -33,6 +33,16 @@ def detect(base, cur, nodata=None, to_latlon=to_latlon, px_m=PX_M, min_ndvi=0.6,
         bad |= nodata
     cloud = ndi.binary_dilation(bad, iterations=3)
     loss = (vb > min_ndvi) & (vc < vb - shift - min_drop) & ~cloud
+    return build_alerts(loss, cloud, vb, vc, to_latlon, px_m)
+
+
+def build_alerts(loss, cloud, vb, vc, to_latlon=to_latlon, px_m=PX_M, conf=None):
+    """Clean a loss mask (drop specks under 8 px), group nearby pixels into patches and describe each as an alert.
+
+    vb / vc: NDVI before and after (used for the cause label). conf: optional per-pixel probability map;
+    if given, an alert's confidence is the mean probability over its pixels.
+    """
+    loss = loss.copy()
     lab0 = ndi.label(loss)[0]
     small = np.bincount(lab0.ravel()) < 8
     small[0] = False
@@ -58,10 +68,13 @@ def detect(base, cur, nodata=None, to_latlon=to_latlon, px_m=PX_M, min_ndvi=0.6,
         cause = classify(n_sub, fill, elong, after, area)
         row, col = coords.mean(axis=0)
         lat, lon = to_latlon(row, col)
-        conf = float(np.clip(0.5 * min(drop / 0.5, 1) + 0.5 * min(area / 40, 1), 0.3, 0.99))
+        if conf is None:
+            c = float(np.clip(0.5 * min(drop / 0.5, 1) + 0.5 * min(area / 40, 1), 0.3, 0.99))
+        else:
+            c = float(np.clip(conf[slc][m].mean(), 0.01, 0.99))
         alerts.append(dict(
             gid=i, row=float(row), col=float(col), lat=lat, lon=lon, area_ha=area * px_m**2 / 1e4,
-            confidence=conf, cause_id=cause, cause=CAUSES[cause],
+            confidence=c, cause_id=cause, cause=CAUSES[cause],
         ))
     alerts.sort(key=lambda a: -a["area_ha"])
     for k, a in enumerate(alerts, start=1):

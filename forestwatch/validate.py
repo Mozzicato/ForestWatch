@@ -158,6 +158,32 @@ def adaptive_threshold(b, c, k=3.0):
     return shift, max(k * sigma, 0.1)
 
 
+def loss_truth(hansen, comp, year):
+    """Hansen loss for `year` on a composite's 10 m grid, and the forest still standing at the baseline date.
+
+    Loss in the year before `year` also falls between a two-years-apart image pair, so it is left out of
+    both truth and forest (neither counted right nor wrong)."""
+    g = data.hansen_on_grid(hansen, comp["transform"], comp["shape"])
+    forest_then = (g["treecover"] >= FOREST_PCT) & ~((g["lossyear"] > 0) & (g["lossyear"] < year - 2000))
+    return forest_then & (g["lossyear"] == year - 2000), forest_then
+
+
+def score_masks(pred, truth, valid):
+    """Pixel, 300 m cell and patch scores for a predicted loss mask (all masks on the same 10 m grid)."""
+    tp, fp, fn = (pred & truth).sum(), (pred & ~truth).sum(), (~pred & truth & valid).sum()
+    px = dict(precision=float(tp / max(tp + fp, 1)), recall=float(tp / max(tp + fn, 1)))
+    px["f1"] = 2 * px["precision"] * px["recall"] / max(px["precision"] + px["recall"], 1e-9)
+    patch = patch_scores(pred, truth, valid)
+    n = 30  # 300 m cells: a cell counts with >= 0.25 ha detected / lost
+    cell_p = _blocks(pred.astype(float), n) * n * n >= 25
+    cell_t = _blocks(truth.astype(float), n) * n * n >= 25
+    cell_v = _blocks(valid.astype(float), n) > 0.5
+    ctp = (cell_p & cell_t & cell_v).sum()
+    cell = dict(precision=float(ctp / max((cell_p & cell_v).sum(), 1)),
+                recall=float(ctp / max((cell_t & cell_v).sum(), 1)), loss_cells=int((cell_t & cell_v).sum()))
+    return px, cell, patch
+
+
 # Baseline is the dry season BEFORE the loss year, current is the dry season after it, so the whole
 # calendar year of Hansen loss falls between the two images.
 def detection_experiment(base=("2022-12-01", "2023-02-28"), cur=("2024-12-01", "2025-02-28"), year=2024, log=print,
@@ -171,26 +197,10 @@ def detection_experiment(base=("2022-12-01", "2023-02-28"), cur=("2024-12-01", "
     det = detect((b["red"], b["nir"]), (c["red"], c["nir"]), nodata=nodata,
                  to_latlon=_utm_to_latlon(b["transform"]), px_m=10, shift=shift, min_drop=min_drop)
     hs = hansen if hansen is not None else data.sub_area(data.hansen(data.REGION), data.REGION, data.STUDY)
-    g = data.hansen_on_grid(hs, b["transform"], b["shape"])
-    # forest at the baseline date: lost in the year before the loss year is excluded too
-    forest_then = (g["treecover"] >= FOREST_PCT) & ~((g["lossyear"] > 0) & (g["lossyear"] < year - 2000))
-    truth = forest_then & (g["lossyear"] == year - 2000)
+    truth, forest_then = loss_truth(hs, b, year)
     valid = ~det["cloud"] & forest_then
     pred = det["loss"] & valid
-
-    tp, fp, fn = (pred & truth).sum(), (pred & ~truth).sum(), (~pred & truth & valid).sum()
-    px = dict(precision=float(tp / max(tp + fp, 1)), recall=float(tp / max(tp + fn, 1)))
-    px["f1"] = 2 * px["precision"] * px["recall"] / max(px["precision"] + px["recall"], 1e-9)
-    patch = patch_scores(pred, truth, valid)
-
-    # 300 m cells: is a cell with a detection also a Hansen loss cell, and vice versa?
-    n = 30
-    cell_p = _blocks(pred.astype(float), n) * n * n >= 25  # >= 0.25 ha detected
-    cell_t = _blocks(truth.astype(float), n) * n * n >= 25
-    cell_v = _blocks(valid.astype(float), n) > 0.5
-    ctp = (cell_p & cell_t & cell_v).sum()
-    cell = dict(precision=float(ctp / max((cell_p & cell_v).sum(), 1)),
-                recall=float(ctp / max((cell_t & cell_v).sum(), 1)), loss_cells=int((cell_t & cell_v).sum()))
+    px, cell, patch = score_masks(pred, truth, valid)
     log(f"detection {year}: scenes {len(b['scenes'])}+{len(c['scenes'])}, clear {valid.mean() / forest_then.mean():.0%} of forest | "
         f"pixel P {px['precision']:.2f} R {px['recall']:.2f} F1 {px['f1']:.2f} | "
         f"300 m cell P {cell['precision']:.2f} R {cell['recall']:.2f} | "
