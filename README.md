@@ -22,7 +22,7 @@ Full write-up with maps: see the deployed results page (`web/`). Numbers come fr
 | Part | Proposal target | Real-data result | Status |
 |---|---|---|---|
 | Forecast | top 15% of cells catch ≥ 40% of next year's clearing | **54%** mean (56%, 54%, 50% for 2022–2024); AUC 0.87; simple rule 50%, random 15% | met |
-| Loss detection | precision and recall ≥ 0.80 vs Hansen | NDVI rule: precision 0.33, recall 0.11. Learned detector with shortwave-infrared (trained on Okomu + Afi, tested on unseen Oban): **precision 0.69**, recall 0.14, F1 0.24; 61% of its alerts land on real clearing | not met |
+| Loss detection | precision and recall ≥ 0.80 vs Hansen | NDVI rule: precision 0.33, recall 0.11. Learned detector with shortwave-infrared (trained on Okomu, Afi, Omo and Ise; threshold chosen by holding out each training forest; tested on unseen Oban): **precision 0.66**, recall 0.20, F1 0.31; 211 of 391 alerts land on real clearing and 122 of 362 clearings (0.5 ha+) are found. The NDVI rule on the same images: precision 0.14, F1 0.12 | not met |
 | Cause labels | ≥ 80% correct | not testable yet: no real cause labels | needs field data |
 | Field loop | ≥ 70% of alerts answered in 7 days | Phase 3 pilot | pending |
 
@@ -43,7 +43,7 @@ forestwatch/
   detect_ml.py  learned detection from red, NIR and shortwave-infrared composites
 models/         trained forecast model used by the app
 train_forecast.py  rebuilds models/forecast_crossriver.pkl
-validate_detection.py  trains the learned detector on Okomu + Afi, tests on Oban -> results/detection_ml.*
+validate_detection.py  trains the learned detector on Okomu, Afi, Omo and Ise, tests on Oban -> results/detection_ml.*
 app.py          Streamlit dashboard: check any forest, study-area results, practice loop
 run_demo.py     command-line practice run
 validate_real.py  real-data validation -> results/
