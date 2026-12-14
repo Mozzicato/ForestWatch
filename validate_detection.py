@@ -1,10 +1,11 @@
 """Phase 2b: learned detection with shortwave-infrared bands, tested on an area it never saw.
 
-Train on Okomu (Edo) and Afi (Cross River); test on the Oban study area. Compare with the NDVI-drop rule
+Train on forests elsewhere in Nigeria (by default Okomu, Afi, Omo and Ise); test on the Oban study area. Compare with the NDVI-drop rule
 on the same images. Writes results/detection_ml.json and results/detection_ml.png.
 """
 import json
 import pickle
+import sys
 import time
 from pathlib import Path
 
@@ -26,11 +27,16 @@ def box(name, lat, lon):
     return a, data.sub_area(anywhere.hansen_box(w - anywhere.PAD, s - anywhere.PAD, e + anywhere.PAD, n + anywhere.PAD), None, a)
 
 
-train_areas = [box("okomu", 6.35, 5.30), box("afi", 6.30, 8.95)]
+LABELS = {"okomu": "Okomu forest, Edo", "afi": "Afi River forest, Cross River",
+          "omo": "Omo forest, Ogun", "ise": "Ise forest, Ekiti"}
+POINTS = {"okomu": (6.35, 5.30), "afi": (6.30, 8.95), "omo": (6.85, 4.40), "ise": (7.40, 5.40)}
+# python validate_detection.py okomu afi  -> train on a subset (default: all four)
+train_areas = [box(name, *POINTS[name]) for name in (sys.argv[1:] or POINTS)]
 test_area = (data.STUDY, data.sub_area(data.hansen(data.REGION), data.REGION, data.STUDY))
 
 trained = detect_ml.train(train_areas)
-print(f"trained on Okomu + Afi: threshold {trained['threshold']:.3f} (F1 {trained['train_f1']:.2f} on training areas)")
+print(f"trained on {', '.join(a.name for a, _ in train_areas)}: threshold {trained['threshold']:.3f} "
+      f"(cross-area F1 {trained['cv_f1']:.2f}, each area scored by a model trained on the others)")
 ml = detect_ml.detect_area(trained, *test_area)
 base = detect_ml.ndvi_baseline(*test_area)
 
@@ -47,9 +53,9 @@ print(line("NDVI rule", base))
 print(line("learned", ml))
 
 summary = dict(
-    train_areas=["Okomu forest, Edo", "Afi River forest, Cross River"], test_area="Oban forest belt (study area)",
+    train_areas=[LABELS[a.name] for a, _ in train_areas], test_area="Oban forest belt (study area)",
     bands=list(detect_ml.BANDS), seasons=detect_ml.SEASONS, year=detect_ml.YEAR, scenes_per_season=detect_ml.MAX_SCENES,
-    threshold=trained["threshold"], train_f1=trained["train_f1"],
+    threshold=trained["threshold"], cross_area_f1=trained["cv_f1"], per_area_cross_f1=trained["per_area_cv"],
     learned=dict(pixel=ml["pixel"], cell_300m=ml["cell"], patch=ml["patch"], alerts=len(ml["det"]["alerts"])),
     ndvi_rule=dict(pixel=base["pixel"], cell_300m=base["cell"], patch=base["patch"]),
 )
@@ -60,6 +66,8 @@ models.mkdir(exist_ok=True)
                                                          names=trained["names"], bands=detect_ml.BANDS)))
 
 c = ml["cur"]
+np.savez_compressed(OUT / "detection_ml_mask.npz", detected=np.packbits(ml["det"]["loss"] & ml["valid"]),
+                    shape=np.array(ml["valid"].shape))
 img = np.clip(np.nan_to_num(np.stack([c["red"] * 4, c["nir"] * 2.2, c["red"] * 2.5], -1)), 0, 1)
 pred, truth = ml["det"]["loss"] & ml["valid"], ml["truth"]
 over = np.zeros(pred.shape + (4,))

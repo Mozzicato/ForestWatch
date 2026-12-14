@@ -172,7 +172,7 @@
   <header class="bar">
     <a class="mark" href="#">ForestWatch Sentinel</a>
     <nav aria-label="Sections">
-      <a href="#results">Results</a><a href="#forecast">Forecast</a><a href="#detection">Detection</a><a href="#method">Method</a>
+      <a href="#results">Results</a><a href="#forecast">Forecast</a><a href="#detection">Detection</a><a href="#anywhere">Any forest</a><a href="#method">Method</a>
       <a class="gh" href="https://github.com/Mozzicato/ForestWatch">Code on GitHub</a>
     </nav>
   </header>
@@ -237,28 +237,45 @@
     </section>
 
     <section id="detection">
-      <h2 class="big">Detection misses most clearing so far</h2>
+      <h2 class="big">Detection is right when it speaks, but misses most clearing</h2>
       <p class="lead" id="dt-lead"></p>
       <div class="pstats num" id="dt-stats"></div>
+      <div class="note" id="dt-cmp" style="margin-bottom:2rem"></div>
       <div class="cols">
         <div>
           <h3 style="margin-top:0">Why it misses</h3>
           <ul class="plain">
             <li>Dense canopy stays green in red and near-infrared light even after selective logging or partial clearing.</li>
-            <li>Harmattan haze shifts the whole scene from one dry season to the next. The threshold now adapts to that, which doubled the score, but it is still a single blunt cut-off.</li>
+            <li>Small farm clearings are a few pixels across and often under cloud or haze in one of the two seasons. Large plantation clearing, as in Okomu, is found far more reliably.</li>
             <li>Some land cleared in 2024 is already green again with crops or regrowth by the next dry season.</li>
           </ul>
         </div>
         <div>
           <h3 style="margin-top:0">What we try next</h3>
           <ul class="plain">
-            <li>Add shortwave-infrared bands, which separate bare soil and dead wood from leaves far better.</li>
             <li>Add Sentinel-1 radar, which sees through cloud and responds to tree structure, not colour.</li>
             <li>Use every clear image through the year instead of one composite each side.</li>
-            <li>Train a classifier on Hansen loss from other years and areas instead of a fixed rule.</li>
+            <li>Train on more forests and more years, so the model sees more kinds of smallholder clearing.</li>
           </ul>
         </div>
       </div>
+    </section>
+
+    <section id="anywhere">
+      <h2 class="big">Check any forest in Nigeria</h2>
+      <p class="lead">The dashboard is not limited to Oban. Click anywhere on the map, or pick an example forest, and it pulls Hansen forest-loss data for a 22 km box around that point, shows clearing year by year, and draws a 2025 watch list of the ten cells most at risk, each with a reason and a link to Google Maps. A new area takes 15 to 40 seconds.</p>
+      <p class="lead">Every check also back-tests itself: the forecaster, trained only on clearing up to 2023, ranks the area's cells for 2024, and the page reports how much of the real 2024 clearing fell in its top 15%. That tells the user how far to trust the watch list in that particular forest.</p>
+      <div class="tscroll"><table>
+          <thead><tr><th>Forest</th><th style="text-align:left">State</th><th>2024 clearing caught by the top 15%</th><th>Simple rule</th></tr></thead>
+          <tbody>
+            <tr><td>Afi River</td><td style="text-align:left">Cross River</td><td class="strong">64%</td><td>56%</td></tr>
+            <tr><td>Oban</td><td style="text-align:left">Cross River</td><td class="strong">50%</td><td>48%</td></tr>
+            <tr><td>Okomu</td><td style="text-align:left">Edo</td><td class="strong">46%</td><td>44%</td></tr>
+            <tr><td>Omo</td><td style="text-align:left">Ogun</td><td class="strong">46%</td><td>53%</td></tr>
+            <tr><td>Ise</td><td style="text-align:left">Ekiti</td><td class="strong">39%</td><td>34%</td></tr>
+          </tbody>
+        </table></div>
+      <p style="color:var(--muted)">The model beats the simple rule in four of the five forests, and loses in Omo. The target is 40%; Ise falls just short.</p>
     </section>
 
     <section id="method">
@@ -324,7 +341,8 @@
 cd ForestWatch
 pip install -r requirements.txt
 python validate_real.py   # downloads ~60 MB of data the first time, writes results/
-streamlit run app.py      # interactive dashboard on the practice scenes
+python validate_detection.py  # trains and tests the learned detector
+streamlit run app.py      # dashboard: check any forest, study results, practice loop
 python build_site.py      # rebuilds this page</pre>
     </section>
   </main>
@@ -347,7 +365,7 @@ split.addEventListener("input", () => setSplit(split.value));
 document.querySelectorAll("[data-layer]").forEach(cb =>
   cb.addEventListener("change", () => { $(cb.dataset.layer).hidden = !cb.checked; }));
 
-fetch("results.json").then(r => r.json()).then(({ real, map: m, practice }) => {
+fetch("results.json").then(r => r.json()).then(({ real, learned, map: m, practice }) => {
   map.style.setProperty("--ratio", m.width + " / " + m.height);
   const kmWide = m.width * m.pixel_m / 1000;
   const sc = $("scale");
@@ -363,7 +381,7 @@ fetch("results.json").then(r => r.json()).then(({ real, map: m, practice }) => {
   }
 
   /* scorecard */
-  const fm = real.forecast.mean, d = real.detection;
+  const fm = real.forecast.mean, d = learned ? learned.learned : real.detection;
   const bar = (val, ticks, low) =>
     `<div class="track" aria-hidden="true"><div class="base"></div><div class="fill${low ? " low" : ""}" style="width:${val * 100}%"></div>` +
     ticks.map(([x, label, soft, up]) => `<div class="tick${soft ? " soft" : ""}${up ? " up" : ""}" style="left:${x * 100}%"><em>${label}</em></div>`).join("") + `</div>`;
@@ -394,7 +412,10 @@ fetch("results.json").then(r => r.json()).then(({ real, map: m, practice }) => {
   $("fc-note").innerHTML = `<p style="margin:0">A plain rule, ranking cells by clearing in and around them over the last three years, already catches ${pct(fm.rule_capture)}. The model adds ${Math.round((fm.model_capture - fm.rule_capture) * 100)} points overall, but it is much better at the very top: its ten riskiest cells held ${fm.model_watch_hits.toFixed(1)} real clearings a year, against ${ruleHits.toFixed(1)} for the rule. That top ten is what a small ranger team can actually visit.</p>`;
 
   /* detection */
-  $("dt-lead").textContent = `We compared median images of ${d.baseline_scenes.length} clear Sentinel-2 passes from the 2022/23 dry season with ${d.current_scenes.length} from 2024/25, so all of 2024 falls between them, and checked the result against Hansen's 2024 loss. Nothing was tuned on those labels.`;
+  $("dt-lead").textContent = learned
+    ? `A model trained on ${["no", "one", "two", "three", "four", "five", "six"][learned.train_areas.length] || learned.train_areas.length} other Nigerian forests (${learned.train_areas.map(a => a.split(",")[0]).join(", ")}) compared Sentinel-2 dry-season images from 2022/23 and 2024/25, using shortwave-infrared bands as well as red and near-infrared. It never saw the Oban study area, and its alert threshold was chosen on the training forests only. Then we checked it against Hansen's 2024 loss in Oban.`
+    : `We compared median images of ${d.baseline_scenes.length} clear Sentinel-2 passes from the 2022/23 dry season with ${d.current_scenes.length} from 2024/25, so all of 2024 falls between them, and checked the result against Hansen's 2024 loss. Nothing was tuned on those labels.`;
+  if (learned) $("dt-cmp").innerHTML = `<p style="margin:0">On the same images, the first version (a fixed drop in greenness) scored F1 ${f2(learned.ndvi_rule.pixel.f1)}, and only ${pct(learned.ndvi_rule.pixel.precision)} of what it flagged was real clearing. The learned detector scores ${f2(d.pixel.f1)}, and ${pct(d.pixel.precision)} of its flags are real. For rangers that matters: a false alarm costs a wasted trip.</p>`;
   $("dt-stats").innerHTML = [
     [`${d.patch.true_found} of ${d.patch.true_patches}`, "clearings of half a hectare or more were found"],
     [`${d.patch.detected_on_loss} of ${d.patch.detected}`, "detections touch real 2024 clearing"],

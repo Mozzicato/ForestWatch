@@ -24,6 +24,8 @@ for old in IMG.glob("*"):
 STEP = 2  # 10 m pixels -> 20 m on the web map
 
 real = json.loads((ROOT / "results" / "real_validation.json").read_text())
+ml_path, mask_path = ROOT / "results" / "detection_ml.json", ROOT / "results" / "detection_ml_mask.npz"
+learned = json.loads(ml_path.read_text()) if ml_path.exists() else None
 
 
 def pool_max(mask, k=STEP):
@@ -62,6 +64,11 @@ for name, d in (("before", b), ("after", c)):
     Image.fromarray(img).save(IMG / f"{name}.jpg", quality=86, optimize=True)
 
 pred = dt["det"]["loss"] & dt["valid"]
+if learned and mask_path.exists():  # show the learned detector (validate_detection.py) instead of the NDVI rule
+    mz = np.load(mask_path)
+    shape = tuple(mz["shape"])
+    if shape == pred.shape:
+        pred = np.unpackbits(mz["detected"])[: shape[0] * shape[1]].reshape(shape).astype(bool)
 layer(pool_max(dt["truth"]), (242, 194, 48, 235)).save(IMG / "layer_loss.png", optimize=True)
 layer(pool_max(pred), (34, 211, 238, 255)).save(IMG / "layer_detected.png", optimize=True)
 
@@ -106,6 +113,7 @@ for seed in (100, 101, 102, 103):
 
 site = dict(
     real=real,
+    learned=learned,
     map=dict(width=map_size[0], height=map_size[1], pixel_m=10 * STEP, bbox=data.STUDY.bbox, forecast_year=int(fz["year"])),
     practice=dict(
         scenes=practice, messages=messages, alerts=practice_alerts, causes=[CAUSES[k] for k in (1, 2, 3, 4)],

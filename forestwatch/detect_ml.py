@@ -67,36 +67,51 @@ def _area_data(area, hansen):
     return dict(b=b, c=c, X=X, nodata=nodata, truth=truth, forest=forest, valid=valid, names=names)
 
 
-def train(areas, seed=0, neg_ratio=4, cap=200_000):
-    """areas: list of (Area, hansen dict). Returns model, threshold chosen on the training areas, and names."""
+def _fit(X, y, seed):
+    return HistGradientBoostingClassifier(max_iter=300, learning_rate=0.08, max_leaf_nodes=63,
+                                          l2_regularization=1.0, random_state=seed).fit(X, y)
+
+
+THRESHOLDS = np.round(np.arange(0.05, 0.976, 0.025), 3)
+
+
+def train(areas, seed=0, neg_ratio=4, cap=60_000, log=print):
+    """areas: list of (Area, hansen dict). Returns the model, a threshold and its cross-area F1.
+
+    The threshold is chosen leave-one-area-out: for each training area, a model fitted on the OTHER areas
+    scores it, and the threshold maximising the average held-out F1 (each area weighted equally) is kept. That matches
+    how the detector is used (on a forest it was not trained on); the test area is never touched.
+    """
     rng = np.random.default_rng(seed)
-    Xs, ys, cached = [], [], []
+    samples = []
     for area, h in areas:
         d = _area_data(area, h)
-        cached.append(d)
         v, t = d["valid"].ravel(), d["truth"].ravel()
-        pos = np.nonzero(v & t)[0]
-        neg = np.nonzero(v & ~t)[0]
+        pos, neg = np.nonzero(v & t)[0], np.nonzero(v & ~t)[0]
         pos = rng.choice(pos, min(len(pos), cap), replace=False)
         neg = rng.choice(neg, min(len(neg), neg_ratio * len(pos)), replace=False)
-        Xs.append(d["X"][np.concatenate([pos, neg])])
-        ys.append(np.r_[np.ones(len(pos)), np.zeros(len(neg))])
-    model = HistGradientBoostingClassifier(max_iter=300, learning_rate=0.08, max_leaf_nodes=63,
-                                           l2_regularization=1.0, random_state=seed).fit(np.vstack(Xs), np.concatenate(ys))
-    # threshold that maximises pixel F1 over the full training areas (test area untouched)
-    best = (0, 0.5)
-    probs = [predict_proba(model, d["X"]) for d in cached]
-    for thr in np.arange(0.3, 0.96, 0.025):
-        tp = fp = fn = 0
-        for d, p in zip(cached, probs):
-            pred = (p.reshape(d["valid"].shape) >= thr) & d["valid"]
-            tp += (pred & d["truth"]).sum()
-            fp += (pred & ~d["truth"]).sum()
-            fn += (~pred & d["truth"] & d["valid"]).sum()
-        f1 = 2 * tp / max(2 * tp + fp + fn, 1)
-        if f1 > best[0]:
-            best = (f1, float(thr))
-    return dict(model=model, threshold=best[1], train_f1=float(best[0]), names=cached[0]["names"])
+        samples.append((d["X"][np.concatenate([pos, neg])], np.r_[np.ones(len(pos)), np.zeros(len(neg))]))
+        names = d["names"]
+        del d
+    curves, per_area = [], {}
+    for k, (area, h) in enumerate(areas):
+        others = [s_ for i, s_ in enumerate(samples) if i != k]
+        m = _fit(np.vstack([x for x, _ in others]), np.concatenate([y for _, y in others]), seed)
+        d = _area_data(area, h)
+        p = predict_proba(m, d["X"])
+        v, t = d["valid"].ravel(), d["truth"].ravel()
+        pp, pn = p[v & t], p[v & ~t]
+        c = np.array([[(pp >= th).sum(), (pn >= th).sum(), (pp < th).sum()] for th in THRESHOLDS], float)
+        f1 = 2 * c[:, 0] / np.maximum(2 * c[:, 0] + c[:, 1] + c[:, 2], 1)
+        curves.append(f1)
+        per_area[area.name] = float(f1.max())
+        log(f"  held out {area.name}: best F1 {f1.max():.2f} at threshold {THRESHOLDS[f1.argmax()]:.3f}")
+        del d
+    # each forest counts equally, so one area with a lot of easy, large clearing does not set the threshold alone
+    f1 = np.mean(curves, axis=0)
+    thr = float(THRESHOLDS[f1.argmax()])
+    model = _fit(np.vstack([x for x, _ in samples]), np.concatenate([y for _, y in samples]), seed)
+    return dict(model=model, threshold=thr, cv_f1=float(f1.max()), per_area_cv=per_area, names=names)
 
 
 def predict_proba(model, X, chunk=500_000):

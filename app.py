@@ -13,7 +13,7 @@ import pandas as pd
 import streamlit as st
 from PIL import Image, ImageDraw, ImageFont
 
-from forestwatch import alerts, anywhere, data as fwdata, forecast as fc, pipeline, validate
+from forestwatch import alerts, anywhere, data as fwdata, detect_ml, forecast as fc, pipeline, validate
 from forestwatch.sim import CAUSES, SIZE, YEARS
 
 ROOT = Path(__file__).parent
@@ -398,12 +398,22 @@ def run_check(lat, lon):
     return res, dict(loss=_data_url(loss), risk=_data_url(risk), bounds=bounds)
 
 
+@st.cache_resource
+def load_detector():
+    path = ROOT / "models" / "detector.pkl"
+    return pickle.loads(path.read_bytes()) if path.exists() else None
+
+
 @st.cache_data(show_spinner=False, max_entries=8)
 def run_satellite(lat, lon):
     w, s, e, n = anywhere.box_around(lat, lon)
     area = fwdata.Area(f"pt{lat:.3f}_{lon:.3f}", w, s, e, n)
     h = fwdata.sub_area(anywhere.hansen_box(w - anywhere.PAD, s - anywhere.PAD, e + anywhere.PAD, n + anywhere.PAD), None, area)
-    dt = validate.detection_experiment(area=area, hansen=h, max_scenes=8, log=lambda *_: None)
+    detector = load_detector()
+    if detector is not None:
+        dt = detect_ml.detect_area(detector, area, h)
+    else:
+        dt = validate.detection_experiment(area=area, hansen=h, max_scenes=8, log=lambda *_: None)
     c = dt["cur"]
     img = np.stack([c["red"] * 0.92 / 0.25 + 0.08, c["nir"] * 0.55 / 0.45 + c["red"] * 0.38 / 0.25 + 0.08,
                     c["red"] * 0.38 / 0.25 + 0.05], -1)
@@ -565,8 +575,8 @@ def check_forest():
 
     with st.expander("Check with satellite images (slower, about 3 to 6 minutes)"):
         st.write("Compares Sentinel-2 images from the 2022/23 and 2024/25 dry seasons to find clearing directly, "
-                 "and checks the result against Hansen's 2024 loss. Detection is the weakest part of ForestWatch so far, "
-                 "so expect it to miss a lot.")
+                 "using a model trained on other Nigerian forests, and checks the result against Hansen's 2024 loss. "
+                 "Most of what it flags is real clearing, but it misses a lot of small clearings.")
         if st.button("Run the satellite check", key="sat"):
             with st.spinner("Downloading and comparing Sentinel-2 images…"):
                 try:

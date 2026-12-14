@@ -146,6 +146,78 @@
       "alert_area_ha": 402.57
     }
   },
+  "learned": {
+    "train_areas": [
+      "Okomu forest, Edo",
+      "Afi River forest, Cross River"
+    ],
+    "test_area": "Oban forest belt (study area)",
+    "bands": [
+      "red",
+      "nir",
+      "swir16",
+      "swir22"
+    ],
+    "seasons": [
+      [
+        "2022-12-01",
+        "2023-02-28"
+      ],
+      [
+        "2024-12-01",
+        "2025-02-28"
+      ]
+    ],
+    "year": 2024,
+    "scenes_per_season": 8,
+    "threshold": 0.975,
+    "cross_area_f1": 0.48381754395866783,
+    "per_area_cross_f1": {
+      "okomu": 0.8064629267451745,
+      "afi": 0.3386550556361877
+    },
+    "learned": {
+      "pixel": {
+        "precision": 0.7236677582613873,
+        "recall": 0.11832510684696788,
+        "f1": 0.2033938014592677
+      },
+      "cell_300m": {
+        "precision": 0.8705882352941177,
+        "recall": 0.12542372881355932,
+        "loss_cells": 590
+      },
+      "patch": {
+        "detected": 157,
+        "detected_on_loss": 111,
+        "precision": 0.7070063694267515,
+        "true_patches": 362,
+        "true_found": 55,
+        "recall": 0.15193370165745856
+      },
+      "alerts": 93
+    },
+    "ndvi_rule": {
+      "pixel": {
+        "precision": 0.14439322121940135,
+        "recall": 0.10824887798514364,
+        "f1": 0.12373554712277851
+      },
+      "cell_300m": {
+        "precision": 0.20414673046251994,
+        "recall": 0.21694915254237288,
+        "loss_cells": 590
+      },
+      "patch": {
+        "detected": 1798,
+        "detected_on_loss": 274,
+        "precision": 0.15239154616240266,
+        "true_patches": 362,
+        "true_found": 104,
+        "recall": 0.287292817679558
+      }
+    }
+  },
   "map": {
     "width": 1109,
     "height": 1106,
